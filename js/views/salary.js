@@ -26,7 +26,8 @@ function acc(x, i, minus = false) {
 
 export function viewSalary() {
   ui.sm ||= cur(); const { y, m } = ui.sm; const c = calc(y, m);
-  const scanBtn = `<label class="btn primary wide scan-btn">${ic('camera')} Scanează fluturașul<input type="file" accept="image/*" capture="environment" id="slip-in" hidden></label>`;
+  const scanBtn = `<div class="scan-row"><label class="btn primary scan-btn">${ic('camera')} Fă o poză<input type="file" accept="image/*" capture="environment" class="slip-in" hidden></label><label class="btn ghost scan-btn">${ic('up')} Poză sau PDF<input type="file" accept="image/*,application/pdf,.pdf" class="slip-in" hidden></label></div>
+    <p class="muted small center">Merge cu poza fluturașului (sau a ecranului), cu o captură de ecran ori cu PDF-ul fluturașului — PDF-ul e citit exact.</p>`;
   if (!c.hasProfile) return `${pageHead('Salariu', 'Calcul pe structura fluturașului')}${monthNav(y, m, 'smonth')}
     ${empty('wallet', 'Scanează un fluturaș', 'Fă o poză fluturașului (sau ecranului cu fluturașul). Completez singur salariul de funcție, gradul, sporurile, reținerile și normele, apoi calculez fiecare lună ca pe fluturaș.', scanBtn)}
     <button class="btn ghost wide" data-act="edit-profile" data-sec="salariu">${ic('pencil')} Completez manual</button>`;
@@ -65,15 +66,26 @@ actions.whp = el => { const k = mkey(ui.sm.y, ui.sm.m); S.whPaid ||= {}; const b
 actions['whp-auto'] = () => { delete S.whPaid[mkey(ui.sm.y, ui.sm.m)]; save(); toast('Revin la calculul automat (max. 60 h)'); nav.refresh(0, true); };
 
 /* ── scan ── */
-document.addEventListener('change', e => { if (e.target.id === 'slip-in' && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ''; scan(f); } });
+document.addEventListener('change', e => { if (e.target.classList?.contains('slip-in') && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ''; scan(f); } });
 async function scan(file) {
   let prog = { p: 0, label: 'Pregătesc poza' };
   openSheet(() => `<div class="sheet-head"><div><h3>Citesc fluturașul</h3></div></div><div class="sheet-body"><div class="progress"><div class="pg-top"><span>${esc(prog.label)}</span><b>${Math.round(prog.p * 100)}%</b></div><div class="pg-bar"><i style="width:${Math.round(prog.p * 100)}%"></i></div></div><p class="muted small">CNP-ul și numele nu se păstrează. Totul se procesează pe telefon.</p></div>`);
   try {
     const T = await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', 'Tesseract');
-    const res = await scanPayslip(file, T, (p, label) => { prog = { p, label }; repaint(); });
+    const res = await scanPayslip(file, T, (p, label) => { prog = { p, label }; repaint(); }, loadScript);
+    const found = Object.values(res.f || {}).filter(v => v != null).length;
+    if (found < 3) throw new Error('Nu am găsit cifrele fluturașului în poză. Încearcă o poză dreaptă, de aproape, cu tot tabelul, sau încarcă PDF-ul.');
     review(res);
-  } catch (err) { closeSheet(); toast(err.message || 'Nu am putut citi fluturașul', 'err'); }
+  } catch (err) { failed(file, err); }
+}
+function failed(file, err) {
+  openSheet(() => `<div class="sheet-head"><div><h3>Nu am putut citi fluturașul</h3></div><button class="icon-btn" data-act="close" aria-label="Închide">${ic('x')}</button></div>
+    <div class="sheet-body"><div class="note-box warn">${ic('alert')}<span>${esc(err?.message || 'Eroare necunoscută')}</span></div>
+    <div class="btn-row"><button class="btn ghost" data-slip="retry">${ic('recover')} Încearcă din nou</button><button class="btn primary" data-slip="manual">${ic('pencil')} Completez manual</button></div></div>`,
+  sheet => sheet.addEventListener('click', e => {
+    const b = e.target.closest('[data-slip]'); if (!b) return;
+    if (b.dataset.slip === 'retry') scan(file); else review({ f: {}, st: {}, sporuri: (S.profile.sporuri || []).map(x => ({ ...x })), checks: [], month: null });
+  }));
 }
 function review(res) {
   const P = S.profile;

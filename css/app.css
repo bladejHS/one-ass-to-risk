@@ -558,3 +558,6 @@ button.person { width: 100%; text-align: left; cursor: pointer; position: relati
 .merit-bars { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
 .merit-bars div { display: grid; grid-template-columns: 1fr 90px 26px; gap: 8px; align-items: center; font-size: 12px; } .merit-bars span { opacity: .85; }
 .merit-bars i { display: block; height: 6px; border-radius: 6px; width: var(--w); background: var(--c); animation: grow-w 1s var(--ease) both; } .merit-bars b { text-align: right; }
+
+.scan-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; } .scan-row .btn { margin: 0; padding: 0 10px; }
+.empty .scan-row { width: 100%; }

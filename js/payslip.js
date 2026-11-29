@@ -99,7 +99,11 @@ export function reconcile({ fields, sporuri }) {
     if (!has('impozit') || !near(imp, f.impozit, 1)) { f.impozit = imp; st.impozit = 'calc'; }
     if (has('rest') && !has('retineri')) { const r = f.venit - f.impozit - f.rest; if (r >= 0 && r < f.venit * 0.5) set('retineri', r, 'calc'); else st.rest = 'check'; }
     if (has('retineri') && (!has('rest') || !near(f.venit - f.impozit - f.retineri, f.rest))) { const r = f.venit - f.impozit - f.retineri; if (has('rest')) st.rest = 'check'; f.rest = r; st.rest = st.rest === 'check' ? 'calc' : 'calc'; }
-    if (has('rest') && has('hrana') && has('echipare')) { const c = f.rest + f.hrana + f.echipare; if (!has('card') || !near(c, f.card)) { f.card = c; st.card = 'calc'; } }
+    if (has('rest') && has('hrana') && has('echipare')) {
+      const c = f.rest + f.hrana + f.echipare;
+      if (!has('card')) { f.card = c; st.card = 'calc'; }
+      else if (!near(c, f.card)) { for (const k of ['card', 'hrana', 'echipare', 'retineri', 'rest']) if (has(k)) st[k] = 'check'; }
+    }
     else if (has('card') && has('rest') && f.card < f.rest) { delete f.card; delete st.card; }
   }
   if (has('wh') && has('whHours') && has('salFunctie')) st.whRate = f.wh / f.whHours;
@@ -107,39 +111,88 @@ export function reconcile({ fields, sporuri }) {
     ['Salariu de funcție total = funcție + OUG + neacordate', has('salFunctie') && has('oug') && has('wh') && has('functieTotal') && near(f.salFunctie + f.oug + f.wh, f.functieTotal)],
     ['Total brut = funcție total + grad + sporuri + noapte', has('functieTotal') && has('salGrad') && has('brut') && near(f.functieTotal + f.salGrad + sporSum + (f.noapte || 0), f.brut)],
     ['Brut realizat = total brut + majorare lunară', has('brut') && has('majLunara') && has('brutRealizat') && near(f.brut + f.majLunara, f.brutRealizat)],
+    ...(has('card') && has('rest') && has('hrana') && has('echipare') ? [['Pe card = rest de plată + hrană + echipare', near(f.rest + f.hrana + f.echipare, f.card)]] : []),
   ];
   return { f, st, checks };
 }
 
 /* ── browser: OCR ── */
-async function grayOf(file, width) {
-  let img = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
-  if (!img) { img = new Image(); img.src = URL.createObjectURL(file); await img.decode(); }
-  const f = width / img.width; const w = Math.round(img.width * f), h = Math.round(img.height * f);
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
-  g.filter = 'blur(0.6px)'; g.drawImage(img, 0, 0, w, h); g.filter = 'none';
-  const px = g.getImageData(0, 0, w, h).data; const gray = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) gray[i] = (px[i * 4] * 299 + px[i * 4 + 1] * 587 + px[i * 4 + 2] * 114) / 1000;
-  const dark = binarize(gray, w, h, 0.85);
-  const id = g.createImageData(w, h); for (let i = 0; i < w * h; i++) { const v = dark[i] ? 0 : 255; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
-  g.putImageData(id, 0, 0); return c;
+const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
+async function decode(file) {
+  try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { /* older Safari */ }
+  try { return await createImageBitmap(file); } catch { /* HEIC etc. */ }
+  const img = new Image(); img.src = URL.createObjectURL(file);
+  try { await img.decode(); } catch { throw new Error('Nu pot deschide poza. Încearcă o poză JPEG (sau o captură de ecran) ori PDF-ul fluturașului.'); }
+  return img;
 }
-export async function scanPayslip(file, T, onProgress = () => {}) {
+/** Black/white copy of the photo, sized to a pixel budget (iPhone Safari kills pages that use too much memory). */
+async function prepared(img, megapixels) {
+  const f = Math.min(2.5, Math.sqrt((megapixels * 1e6) / (img.width * img.height)));
+  const w = Math.round(img.width * f), h = Math.round(img.height * f);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, w, h);
+  let id = g.getImageData(0, 0, w, h); const gray = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) gray[i] = (id.data[i * 4] * 299 + id.data[i * 4 + 1] * 587 + id.data[i * 4 + 2] * 114) / 1000;
+  const dark = binarize(gray, w, h, 0.85);
+  for (let i = 0; i < w * h; i++) { const v = dark[i] ? 0 : 255; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
+  g.putImageData(id, 0, 0); id = null; return c;
+}
+const merge = (into, parsed) => {
+  if (!into) return parsed;
+  for (const [k, v] of Object.entries(parsed.fields)) if (into.fields[k] == null) into.fields[k] = v;
+  if (!into.month) into.month = parsed.month; if (!into.sporuri.length) into.sporuri = parsed.sporuri;
+  return into;
+};
+const good = m => { const r = reconcile(m); return r.checks.slice(0, 3).every(c => c[1]) && m.fields.salFunctie != null; };
+
+/** PDF: read the text layer directly (exact numbers); scanned PDFs fall back to OCR of page 1. */
+async function pdfLines(file, loadScript, onProgress) {
+  onProgress(0.1, 'Deschid PDF-ul');
+  const lib = await loadScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js', 'pdfjsLib');
+  lib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const page = await pdf.getPage(1);
+  const tc = await page.getTextContent();
+  const rows = [];
+  for (const it of tc.items) {
+    if (!it.str || !it.str.trim()) continue;
+    const y = it.transform[5], x = it.transform[4];
+    let r = rows.find(q => Math.abs(q.y - y) < 3.5); if (!r) { r = { y, items: [] }; rows.push(r); }
+    r.items.push({ x, s: it.str });
+  }
+  rows.sort((a, b) => b.y - a.y);
+  const lines = rows.map(r => r.items.sort((a, b) => a.x - b.x).map(i => i.s).join('   '));
+  let canvas = null;
+  if (lines.join('').replace(/\s/g, '').length < 40) {      // image-only PDF → render for OCR
+    const vp = page.getViewport({ scale: 2.5 }); canvas = document.createElement('canvas'); canvas.width = vp.width; canvas.height = vp.height;
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+  }
+  return { lines, canvas };
+}
+
+export async function scanPayslip(file, T, onProgress = () => {}, loadScript) {
+  const isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name || '');
+  let merged = null;
+  if (isPdf) {
+    const { lines, canvas } = await pdfLines(file, loadScript, onProgress);
+    if (!canvas) { onProgress(1, 'Gata'); merged = parseLines(lines); return { ...merged, ...reconcile(merged), source: 'pdf' }; }
+    file = await new Promise(res => canvas.toBlob(res, 'image/png'));
+  }
   onProgress(0.05, 'Pregătesc poza');
-  const worker = await T.createWorker('ron', 1, { logger: m => { if (m.status === 'recognizing text') onProgress(0.15 + m.progress * 0.4, 'Citesc fluturașul'); } });
+  const img = await decode(file);
+  onProgress(0.1, 'Pornesc cititorul (prima dată descarc limba română)');
+  const worker = await withTimeout(T.createWorker('ron', 1, { logger: m => { if (m.status === 'recognizing text') onProgress(0.2 + m.progress * 0.35, 'Citesc fluturașul'); } }),
+    90000, 'Cititorul nu a pornit. Verifică internetul (prima dată descarcă ~2 MB) și încearcă din nou.');
   try {
     await worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
-    let merged = null;
-    for (const [i, width] of [2400, 3000].entries()) {
-      const canvas = await grayOf(file, width);
-      const { data } = await worker.recognize(canvas);
-      const parsed = parseLines(data.lines.map(l => l.text));
-      if (!merged) merged = parsed; else { for (const [k, v] of Object.entries(parsed.fields)) if (merged.fields[k] == null) merged.fields[k] = v; if (!merged.month) merged.month = parsed.month; if (!merged.sporuri.length) merged.sporuri = parsed.sporuri; }
-      const r = reconcile(merged);
-      onProgress(0.55 + i * 0.4, 'Verific calculele');
-      if (r.checks.every(c => c[1]) && merged.fields.retineri != null && merged.fields.hrana != null) break;
+    for (const [i, mp] of [5, 8].entries()) {
+      const canvas = await prepared(img, mp);
+      const { data } = await withTimeout(worker.recognize(canvas), 120000, 'Citirea durează prea mult. Încearcă o poză mai apropiată de fluturaș.');
+      merged = merge(merged, parseLines(data.lines.map(l => l.text)));
+      onProgress(0.6 + i * 0.35, 'Verific calculele');
+      if (good(merged)) break;
     }
     onProgress(1, 'Gata');
-    return { ...merged, ...reconcile(merged) };
+    return { ...merged, ...reconcile(merged), source: 'photo' };
   } finally { worker.terminate(); }
 }

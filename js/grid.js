@@ -7,7 +7,7 @@
 /** Adaptive threshold (local mean) — survives uneven light and grey-shaded cells. */
 export function binarize(gray, w, h, k = 0.82) {
   const W1 = w + 1;
-  const I = new Float64Array(W1 * (h + 1));
+  const I = new Uint32Array(W1 * (h + 1));   // 255 × 16 MP still fits; half the memory of Float64 (matters on iPhone)
   for (let y = 0; y < h; y++) {
     let row = 0;
     for (let x = 0; x < w; x++) { row += gray[y * w + x]; I[(y + 1) * W1 + x + 1] = I[y * W1 + x + 1] + row; }
