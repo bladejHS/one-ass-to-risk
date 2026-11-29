@@ -34,7 +34,7 @@ export function dayHours(k) {
   } else if (s && s.t.work) out.work = true;
   out.worked += out.extra;
   // hours owed back as free time (unless marked paid)
-  out.compensable = d.paid ? 0 : out.wh + out.extra;
+  out.compensable = d.paid ? 0 : out.wh + out.extra;   // before the monthly 60 h payment (see pontaj)
   out.paid = d.paid ? { holiday: out.holiday, weekend: out.wh - out.holiday, extra: out.extra } : null;
   return out;
 }
@@ -56,7 +56,7 @@ export const normHoursPerDay = () => ({ '8': 8, '12': 12, '24': 24, '12/24': 12,
 
 /** Monthly time sheet. */
 export function pontaj(y, m) {
-  const r = { worked: 0, day: 0, night: 0, nightEligible: 0, weekend: 0, holiday: 0, extra: 0, compensable: 0, paidWeekend: 0, paidHoliday: 0, paidExtra: 0,
+  const r = { worked: 0, day: 0, night: 0, nightEligible: 0, weekend: 0, holiday: 0, wh: 0, extra: 0, compensable: 0, paidWeekend: 0, paidHoliday: 0, paidExtra: 0,
     shifts: 0, workDays: 0, freeDays: 0, leaveDays: 0, sickDays: 0, recDays: 0, per: {}, forced: 0, swaps: 0, holidaysWorked: [] };
   for (let d = 1; d <= daysIn(y, m); d++) {
     const k = key(y, m, d); const t = typeById(S.shifts[k]);
@@ -67,16 +67,28 @@ export function pontaj(y, m) {
     else if (t && t.id === 'CM') r.sickDays++;
     else if (t && (t.recovery || t.id === 'REC')) r.recDays++;
     else r.freeDays++;
-    r.worked += h.worked; r.night += h.night; r.nightEligible += h.nightEligible; r.weekend += h.weekend; r.holiday += h.holiday; r.extra += h.extra; r.compensable += h.compensable;
+    r.worked += h.worked; r.night += h.night; r.nightEligible += h.nightEligible; r.weekend += h.weekend; r.holiday += h.holiday; r.wh += h.wh; r.extra += h.extra; r.compensable += h.compensable;
     if (h.paid) { r.paidWeekend += h.paid.weekend; r.paidHoliday += h.paid.holiday; r.paidExtra += h.paid.extra; }
     if (isForced(k)) r.forced++;
     if (h.holiday) r.holidaysWorked.push(k);
     const di = dayInfo(k); if ('orig' in di && di.orig !== (S.shifts[k] ?? null)) r.swaps++;
   }
   r.day = Math.max(0, r.worked - r.night - r.extra);
+  // weekend + holiday hours paid this month (75%), at most WH_CAP; the rest is owed as free time
+  r.whPaid = whPaidHours(y, m, r.wh);
+  r.compensable = Math.max(0, r.compensable - Math.max(0, r.whPaid - (r.paidWeekend + r.paidHoliday)));
   r.recovered = recoveredIn(y, m);
   r.norm = monthNorm(y, m);
   return r;
+}
+export const WH_CAP = 60;
+const mkey = (y, m) => key(y, m, 1).slice(0, 7);
+/** Paid weekend/holiday hours for a month: what you typed or scanned, else everything worked up to 60 h. */
+export function whPaidHours(y, m, whWorked) {
+  const over = S.whPaid?.[mkey(y, m)];
+  if (over != null && over !== '') return +over;
+  if (whWorked == null) { whWorked = 0; for (let d = 1; d <= daysIn(y, m); d++) whWorked += dayHours(key(y, m, d)).wh; }
+  return Math.min(WH_CAP, whWorked);
 }
 export function recoveredIn(y, m) {
   const mk = key(y, m, 1).slice(0, 7);
@@ -87,7 +99,13 @@ export function recoveredIn(y, m) {
 /** Free-time balance (Legea 141/2025 art. XVIII: compensare cu timp liber în 90 de zile). */
 export function recoveryBalance(today) {
   const items = [];
-  for (const k of Object.keys(S.shifts).sort()) { const h = dayHours(k); if (h.compensable > 0) items.push({ key: k, hours: h.compensable, due: addDays(k, 90) }); }
+  const paidLeft = {};
+  for (const k of Object.keys(S.shifts).sort()) {
+    const h = dayHours(k); if (h.compensable <= 0) continue;
+    const mk = k.slice(0, 7); if (!(mk in paidLeft)) { const [yy, mm] = mk.split('-').map(Number); paidLeft[mk] = whPaidHours(yy, mm - 1); }
+    const use = Math.min(paidLeft[mk], h.paid ? 0 : h.wh); paidLeft[mk] -= use;
+    const owed = h.compensable - use; if (owed > 0.01) items.push({ key: k, hours: owed, due: addDays(k, 90) });
+  }
   let recovered = S.recov.reduce((a, x) => a + +x.hours, 0);
   for (const k of Object.keys(S.shifts)) { const t = typeById(S.shifts[k]); if (t && (t.recovery || t.id === 'REC')) recovered += normHoursPerDay(); }
   const earned = items.reduce((a, x) => a + x.hours, 0);

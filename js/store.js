@@ -34,6 +34,7 @@ function valid(o) { return o && o.v === 1 && Array.isArray(o.types) && o.shifts 
 function migrate(o) {
   const f = fresh();
   for (const k of Object.keys(f)) if (o[k] == null) o[k] = f[k];
+  if (!o.types.length) o.types = JSON.parse(JSON.stringify(DEFAULT_TYPES));
   o.profile = { ...EMPTY_PROFILE, ...o.profile };
   o.settings = { ...f.settings, ...o.settings };
   if (!o.types.some(t => t.id === 'REC')) o.types.splice(Math.max(0, o.types.findIndex(t => t.id === 'L') + 1), 0, { ...DEFAULT_TYPES.find(t => t.id === 'REC') });

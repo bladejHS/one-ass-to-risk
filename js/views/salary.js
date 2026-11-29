@@ -48,10 +48,10 @@ export function viewSalary() {
       <div class="mc-split"><div><span>Brut realizat</span><b>${lei(c.brutRealizat)}</b></div><div><span>Contribuții + impozit</span><b>${lei(c.cas + c.cass + c.impozit)}</b></div><div><span>Norme hrană + echipare</span><b>${lei(c.hrana + c.echipare)}</b></div></div>
     </section>
     ${realCard}
-    <section class="card"><div class="card-head"><h2>Ore neacordate plătite în ${MONTHS[m]}</h2></div>
-      <div class="ot-row"><button class="ot-step" data-act="whp" data-d="-1" aria-label="Minus o oră">−</button><div class="ot-val"><b>${fmtH(+(S.whPaid?.[mkey(y, m)] || 0))}</b><span>ore × 75%</span></div><button class="ot-step" data-act="whp" data-d="1" aria-label="Plus o oră">+</button>
+    <section class="card"><div class="card-head"><h2>Weekend și sărbători plătite în ${MONTHS[m]}</h2>${S.whPaid?.[mkey(y, m)] != null ? '<button class="link" data-act="whp-auto">Automat</button>' : '<span class="tag">automat</span>'}</div>
+      <div class="ot-row"><button class="ot-step" data-act="whp" data-d="-1" aria-label="Minus o oră">−</button><div class="ot-val"><b>${fmtH(c.p.whPaid)}</b><span>din ${fmtH(c.p.wh)} h · max 60</span></div><button class="ot-step" data-act="whp" data-d="1" aria-label="Plus o oră">+</button>
       <div class="ot-quick">${[8, 12, 24].map(h => `<button data-act="whp" data-d="${h}">+${h} h</button>`).join('')}</div></div>
-      <p class="muted small">Pe fluturaș apar ca „Maj. sâmb., dum., sărbători legale/libere neacordate 75%”. Pune aici orele pentru care nu ai primit liber și ți se plătesc luna asta.${c.owedHours > 0 ? ` Ai acum <b>${fmtH(c.owedHours)} h</b> de recuperat.` : ''}</p></section>
+      <p class="muted small">Calculez singur orele lucrate sâmbăta, duminica și în sărbători (din ture) și le plătesc cu 75%, până la 60 de ore pe lună — pe fluturaș apar ca „Maj. sâmb., dum., sărbători legale/libere neacordate 75%”. Ce trece de 60 h rămâne de recuperat cu timp liber.${c.owedHours > 0 ? ` Ai acum <b>${fmtH(c.owedHours)} h</b> de recuperat.` : ''} Dacă unitatea ți-a plătit alt număr de ore, corectează cu − / +.</p></section>
     <section class="card"><div class="card-head"><h2>Venituri</h2><b class="sum">${lei(c.brutRealizat)}</b></div><div class="accs">${c.comp.map((x, i) => acc(x, i)).join('')}</div></section>
     <section class="card"><div class="card-head"><h2>Rețineri</h2><b class="sum neg">− ${lei(c.cas + c.cass + c.impozit + c.retineri)}</b></div><div class="accs">${c.deductions.map((x, i) => acc(x, i, true)).join('')}</div></section>
     ${hist.length > 1 ? `<section class="card"><div class="card-head"><h2>Rest de plată pe luni</h2></div>${line(hist, { color: 'var(--gold)', fmt: v => lei(v) })}</section>` : ''}
@@ -61,7 +61,8 @@ export function viewSalary() {
 }
 actions.smonth = el => { ui.sm = shiftMonth(ui.sm.y, ui.sm.m, +el.dataset.d); nav.refresh(+el.dataset.d); };
 actions.sacc = el => { const id = el.dataset.id; ui.salOpen[id] = !ui.salOpen[id]; el.closest('.acc').classList.toggle('open', !!ui.salOpen[id]); el.setAttribute('aria-expanded', !!ui.salOpen[id]); };
-actions.whp = el => { const k = mkey(ui.sm.y, ui.sm.m); S.whPaid ||= {}; const v = Math.max(0, (+S.whPaid[k] || 0) + +el.dataset.d); if (v) S.whPaid[k] = v; else delete S.whPaid[k]; save(); haptic(); nav.refresh(0, true); };
+actions.whp = el => { const k = mkey(ui.sm.y, ui.sm.m); S.whPaid ||= {}; const base = S.whPaid[k] != null ? +S.whPaid[k] : calc(ui.sm.y, ui.sm.m).p.whPaid; S.whPaid[k] = Math.max(0, base + +el.dataset.d); save(); haptic(); nav.refresh(0, true); };
+actions['whp-auto'] = () => { delete S.whPaid[mkey(ui.sm.y, ui.sm.m)]; save(); toast('Revin la calculul automat (max. 60 h)'); nav.refresh(0, true); };
 
 /* ── scan ── */
 document.addEventListener('change', e => { if (e.target.id === 'slip-in' && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ''; scan(f); } });

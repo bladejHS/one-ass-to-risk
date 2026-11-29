@@ -18,8 +18,8 @@ export const RULESETS = [{
   rules: {
     functie: { name: 'Salariu de funcție', status: 'fluturas', formula: 'suma din fluturaș', source: 'Legea-cadru nr. 153/2017, Anexa VI', article: 'salariul de funcție (coeficient × valoare de referință)' },
     oug: { name: 'Majorare cf. art. VIII OUG 26/2024', status: 'fluturas', formula: 'suma din fluturaș (la tine: 16% din salariul de funcție)', source: 'OUG nr. 26/2024', article: 'art. VIII' },
-    wh: { name: 'Sâmbete, duminici, sărbători legale/libere neacordate', rate: 0.75, status: 'confirmat', formula: '75% × salariul de funcție ÷ norma lunară × orele neacordate',
-      condition: 'Doar pentru orele lucrate în repaus/sărbători pentru care nu ai primit liber (în 2026: compensare cu timp liber în 90 de zile; altfel plată, cu aprobare).', source: 'Legea nr. 141/2025 · fluturașul tău (75%: 54 ore = 1.019 lei)', article: 'art. XVIII alin. (2), (7)' },
+    wh: { name: 'Sâmbete, duminici, sărbători legale/libere neacordate', rate: 0.75, status: 'confirmat', formula: '75% × salariul de funcție ÷ norma lunară × orele lucrate în weekend/sărbători, cel mult 60 de ore pe lună',
+      condition: 'Se plătesc până la 60 de ore pe lună (cum se aplică în unitatea ta); orele care trec de 60 se compensează cu timp liber, în 90 de zile.', source: 'Legea nr. 141/2025 · fluturașul tău (75%: 54 ore = 1.019 lei)', article: 'art. XVIII alin. (2), (7)' },
     grad: { name: 'Salariu de grad', status: 'fluturas', formula: 'suma din fluturaș', source: 'Legea-cadru nr. 153/2017, Anexa VI', article: 'salariul gradului profesional' },
     noapte: { name: 'Spor ore de noapte', rate: 0.25, status: 'estimat', formula: '25% × baza orară × ore de noapte (22:00–06:00), din ture cu minimum 3 ore de noapte',
       condition: 'Baza orară se calibrează automat din fluturaș când ai în aplicație și turele lunii respective.', source: 'Legea-cadru nr. 153/2017', article: 'art. 20 alin. (1)' },
@@ -54,7 +54,7 @@ export function calc(y, m) {
   const functie = num(P.salFunctie), oug = num(P.majorareOUG), grad = num(P.salGrad) + num(P.salGradatie);
   const hourlyF = functie / norm;
   const slip = S.payslips?.[mk(y, m)] || null;
-  const whHours = p.paidWeekend + p.paidHoliday + num(S.whPaid?.[mk(y, m)]);
+  const whHours = p.whPaid;
   const wh = r0(rr.wh.rate * hourlyF * (whHours + p.paidExtra));
   const nr = nightRate(y, m);
   // with no shifts in the app for that month, the scanned payslip is the source for the night bonus
@@ -75,7 +75,7 @@ export function calc(y, m) {
   const comp = [
     { id: 'functie', ...rr.functie, amount: functie },
     { id: 'oug', ...rr.oug, amount: oug },
-    { id: 'wh', ...rr.wh, amount: wh, hoursInfo: p.compensable, detail: [['Ore weekend/sărbători în luna asta', p.wh ?? (p.weekend + p.holiday)], ['Ore marcate „plătite”', whHours + p.paidExtra], ['Salariu de funcție ÷ normă', hourlyF], ['× 75%', rr.wh.rate * hourlyF]] },
+    { id: 'wh', ...rr.wh, amount: wh, hoursInfo: p.compensable, detail: [['Ore weekend/sărbători lucrate', p.wh], ['Ore plătite (max. 60)', whHours], ['Ore suplimentare plătite', p.paidExtra], ['Ore rămase pentru timp liber', Math.max(0, p.wh - whHours)], ['Salariu de funcție ÷ normă', hourlyF], ['× 75%', rr.wh.rate * hourlyF]] },
     { id: 'grad', ...rr.grad, amount: grad },
     { id: 'sporuri', ...rr.sporuri, amount: sporSum, detail: sporuri.map(s => [s.name || 'Spor', num(s.amount)]) },
     { id: 'noapte', ...rr.noapte, status: nr.calibrated || (!p.nightEligible && slip?.noapte) ? 'fluturas' : 'estimat', amount: noapte, detail: [['Ore de noapte eligibile', p.nightEligible], ['Lei / oră de noapte', nr.rate], ['Calibrat din fluturaș', nr.calibrated ? nr.calibrated : 'nu încă']] },
