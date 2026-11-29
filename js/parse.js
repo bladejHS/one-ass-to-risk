@@ -15,6 +15,7 @@ const BUILTIN = {
   S2: ['S2', '2', 'II', 'SCH2', 'SCH 2', 'SCHIMB 2', 'SCHIMBUL 2', 'SCHIMBUL II', 'T2'],
   S3: ['S3', '3', 'III', 'SCH3', 'SCH 3', 'SCHIMB 3', 'SCHIMBUL 3', 'SCHIMBUL III', 'T3'],
   CURS: ['CURS', 'CURSURI', 'CR'],
+  T8: ['8', 'T8', '8H', '8 H', '8-16', '08-16'],
   Z: ['Z', 'ZI', 'ZIUA', 'D', 'TZ'],
   N: ['N', 'NOAPTE', 'NOAPTEA', 'TN'],
   L: ['L', 'LB', 'LIBER', 'LIBERA', 'R', 'REPAUS', '-', '–', '—', 'LP', 'RL'],

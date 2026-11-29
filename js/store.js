@@ -9,6 +9,7 @@ export const DEFAULT_TYPES = [
   { id: 'S1', name: 'Schimbul 1', code: 'S1', start: '06:00', end: '14:00', color: '#70A9FF', work: true },
   { id: 'S2', name: 'Schimbul 2', code: 'S2', start: '14:00', end: '22:00', color: '#1264E8', work: true },
   { id: 'S3', name: 'Schimbul 3', code: 'S3', start: '22:00', end: '06:00', color: '#6366F1', work: true },
+  { id: 'T8', name: 'Tură de 8 ore', code: '8', start: '08:00', end: '16:00', color: '#0EA5E9', work: true },
   { id: 'Z', name: 'Tură de zi', code: 'Z', start: '08:00', end: '20:00', color: '#22B8CF', work: true },
   { id: 'N', name: 'Tură de noapte', code: 'N', start: '20:00', end: '08:00', color: '#4338CA', work: true },
   { id: 'CURS', name: 'Curs', code: 'Curs', start: '', end: '', color: '#8B5CF6', work: true },
@@ -35,6 +36,10 @@ function migrate(o) {
   const f = fresh();
   for (const k of Object.keys(f)) if (o[k] == null) o[k] = f[k];
   if (!o.types.length) o.types = JSON.parse(JSON.stringify(DEFAULT_TYPES));
+  // the "8" shift is 08:00–16:00 (also fixes a type created earlier from an unknown "8" code)
+  const eight = o.types.find(t => t.id === 'T8' || String(t.code).trim() === '8');
+  if (eight) { if (!eight.start) { eight.start = '08:00'; eight.end = '16:00'; eight.work = true; if (/^Tură 8$/.test(eight.name)) eight.name = 'Tură de 8 ore'; } }
+  else o.types.splice(Math.max(0, o.types.findIndex(t => t.id === 'Z')), 0, { ...DEFAULT_TYPES.find(t => t.id === 'T8') });
   o.profile = { ...EMPTY_PROFILE, ...o.profile };
   o.settings = { ...f.settings, ...o.settings };
   if (!o.types.some(t => t.id === 'REC')) o.types.splice(Math.max(0, o.types.findIndex(t => t.id === 'L') + 1), 0, { ...DEFAULT_TYPES.find(t => t.id === 'REC') });

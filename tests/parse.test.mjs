@@ -9,6 +9,7 @@ const types = [
   { id: 'S2', name: 'Schimbul 2', code: 'S2', start: '14:00', end: '22:00' },
   { id: 'S3', name: 'Schimbul 3', code: 'S3', start: '22:00', end: '06:00' },
   { id: 'CURS', name: 'Curs', code: 'Curs', start: '', end: '' },
+  { id: 'T8', name: 'Tură de 8 ore', code: '8', start: '08:00', end: '16:00' },
   { id: 'L', name: 'Liber', code: 'L', start: '', end: '' },
   { id: 'CO', name: 'Concediu', code: 'CO', start: '', end: '' },
   { id: 'CM', name: 'Concediu medical', code: 'CM', start: '', end: '' },
@@ -28,6 +29,8 @@ test('tokens map to types', () => {
   assert.equal(resolveToken('3', types).id, 'S3');
   assert.equal(resolveToken('22-6', types).id, 'S3');
   assert.equal(resolveToken('curs', types).id, 'CURS');
+  assert.equal(resolveToken('8', types).id, 'T8');
+  assert.equal(resolveToken('8-16', types).id, 'T8');
   assert.equal(resolveToken('X9', types, { X9: 'CO' }).id, 'CO');
 });
 
