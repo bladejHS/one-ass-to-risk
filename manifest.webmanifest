@@ -1,0 +1,17 @@
+{
+  "name": "One Ass To Risk",
+  "short_name": "OATR",
+  "description": "Planificarea turelor, calendar, colegi de patrulă și task-uri.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#030814",
+  "theme_color": "#030814",
+  "lang": "ro",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

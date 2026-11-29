@@ -1,0 +1,1 @@
+{"name":"one-ass-to-risk","private":true,"type":"module","scripts":{"test":"node --test tests/parse.test.mjs"}}
