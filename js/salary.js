@@ -1,82 +1,95 @@
-// Salary engine — versioned rules with source, article, condition, validity and certainty.
-// Nothing here is invented: rates come from the cited articles; amounts that depend on how your
-// unit applies them are marked "estimat"; anything you type yourself is marked "introdus de tine".
+// Salary engine — modelled on the real police payslip (fluturaș) and versioned rules.
+// Every component says where it comes from: your payslip, the law, or an estimate.
 import { S } from './store.js';
 import { pontaj } from './model.js';
 
 export const STATUS = {
-  confirmat: { label: 'Confirmat', hint: 'Procent/regulă din textul legii citate.' },
-  estimat: { label: 'Estimat', hint: 'Regula e din lege, dar suma depinde de cum o aplică unitatea ta (bază, normă, aprobări).' },
-  conditionat: { label: 'Condiționat', hint: 'Se plătește doar în condițiile din lege — altfel primești timp liber, nu bani.' },
-  introdus: { label: 'Introdus de tine', hint: 'Valoare completată de tine în profil. Aplicația nu o poate verifica.' },
-  neconfirmat: { label: 'Neconfirmat', hint: 'Nu am putut verifica sursa oficială; nu intră în total.' },
+  fluturas: { label: 'Din fluturaș', hint: 'Valoare sau regulă verificată pe fluturașul tău.' },
+  confirmat: { label: 'Confirmat', hint: 'Procent din lege, verificat și pe fluturaș.' },
+  estimat: { label: 'Estimat', hint: 'Regula e din lege; suma depinde de orele exacte pontate de unitate.' },
+  conditionat: { label: 'Condiționat', hint: 'Se plătește doar dacă nu primești timp liber în 90 de zile.' },
+  introdus: { label: 'Introdus de tine', hint: 'Valoare completată de tine; aplicația nu o poate verifica.' },
+  neconfirmat: { label: 'Neconfirmat', hint: 'Nu am putut verifica; nu intră în total.' },
 };
 
 export const RULESETS = [{
-  id: 'RO-2026.1',
-  title: 'Regim salarial 2026',
-  validFrom: '2026-01-01', validTo: '2026-12-31',
-  verified: '2026-11-29',
-  summary: 'Legea-cadru nr. 153/2017 (art. 20, 21, 25) cu derogările din Legea nr. 141/2025 (art. XVI–XVIII, XX) pentru anul 2026.',
-  rules: [
-    { id: 'baza', name: 'Salariu de bază', status: 'introdus', formula: 'salariu de funcție + salariu de grad + gradație',
-      condition: 'Valorile din fluturașul tău. În 2026 salariile de bază rămân la nivelul din decembrie 2025.',
-      source: 'Legea nr. 141/2025', article: 'art. XVI alin. (1)' },
-    { id: 'noapte', name: 'Spor pentru munca de noapte', rate: 0.25, status: 'estimat',
-      formula: '25% × salariul de bază × ore de noapte eligibile ÷ norma lunară de ore',
-      condition: 'Ore lucrate între 22:00 și 06:00, dacă în tură sunt cel puțin 3 ore de noapte. Proporționalizarea pe ore este o estimare.',
-      source: 'Legea-cadru nr. 153/2017', article: 'art. 20 alin. (1)' },
-    { id: 'weekend', name: 'Muncă în zile de repaus / weekend', rate: 1.0, status: 'conditionat',
-      formula: 'implicit: timp liber egal cu orele lucrate, în 90 de zile; plată 100% din salariul orar doar pentru orele marcate „plătite”',
-      condition: 'Pentru polițiști, în 2026 se acordă drepturile din decembrie 2025: întâi timp liber în 90 de zile; plata se face doar dacă nu s-a compensat și cu aprobarea ordonatorului ierarhic superior.',
-      source: 'Legea nr. 141/2025 · Legea-cadru nr. 153/2017', article: 'art. XVIII alin. (2), (7) · art. 21 alin. (1), (3)' },
-    { id: 'sarbatori', name: 'Muncă în sărbători legale', rate: 1.0, status: 'conditionat',
-      formula: 'implicit: timp liber în 90 de zile; plată 100% doar pentru orele marcate „plătite”',
-      condition: 'Aceeași regulă ca la zilele de repaus. Nu primești și timp liber, și bani pentru aceleași ore.',
-      source: 'Legea nr. 141/2025 · Legea-cadru nr. 153/2017', article: 'art. XVIII alin. (2) · art. 21 alin. (3)' },
-    { id: 'suplimentare', name: 'Ore suplimentare', rate: 0.75, status: 'conditionat',
-      formula: 'implicit: timp liber în 90 de zile; plată 75% din salariul orar doar pentru orele marcate „plătite”',
-      condition: 'Munca suplimentară trebuie dispusă în scris de șef; maximum 360 de ore pe an.',
-      source: 'Legea-cadru nr. 153/2017 · Legea nr. 141/2025', article: 'art. 21 alin. (2), (4) · art. XVIII alin. (2)' },
-    { id: 'alte', name: 'Alte sporuri (condiții de muncă, risc, suprasolicitare neuropsihică etc.)', status: 'introdus',
-      formula: 'sumele lunare din fluturașul tău',
-      condition: 'Procentele din Anexa VI nu au putut fi verificate aici; aplicația folosește doar sumele introduse de tine. În 2026 sporurile rămân cel mult la nivelul din decembrie 2025.',
-      source: 'Legea-cadru nr. 153/2017 Anexa VI · Legea nr. 141/2025', article: 'art. 25 (plafon) · art. XVII' },
-    { id: 'retineri', name: 'Rețineri', status: 'introdus', formula: 'suma introdusă de tine',
-      condition: 'Aplicația nu calculează impozite și contribuții; dacă știi reținerile, scrie-le în profil ca să vezi un net estimat.',
-      source: '—', article: '—' },
-  ],
+  id: 'RO-2026.2', title: 'Regim salarial 2026', validFrom: '2026-01-01', validTo: '2026-12-31', verified: '2026-11-29',
+  summary: 'Structura fluturașului de polițist: salariu de funcție (+ majorarea din OUG 26/2024 art. VIII și orele de repaus/sărbători neacordate plătite cu 75%), salariu de grad, sporuri, majorare lunară; contribuții 25% + 10% și impozit 10%. Baza legală: Legea-cadru nr. 153/2017 și Legea nr. 141/2025 pentru 2026.',
+  rules: {
+    functie: { name: 'Salariu de funcție', status: 'fluturas', formula: 'suma din fluturaș', source: 'Legea-cadru nr. 153/2017, Anexa VI', article: 'salariul de funcție (coeficient × valoare de referință)' },
+    oug: { name: 'Majorare cf. art. VIII OUG 26/2024', status: 'fluturas', formula: 'suma din fluturaș (la tine: 16% din salariul de funcție)', source: 'OUG nr. 26/2024', article: 'art. VIII' },
+    wh: { name: 'Sâmbete, duminici, sărbători legale/libere neacordate', rate: 0.75, status: 'confirmat', formula: '75% × salariul de funcție ÷ norma lunară × orele neacordate',
+      condition: 'Doar pentru orele lucrate în repaus/sărbători pentru care nu ai primit liber (în 2026: compensare cu timp liber în 90 de zile; altfel plată, cu aprobare).', source: 'Legea nr. 141/2025 · fluturașul tău (75%: 54 ore = 1.019 lei)', article: 'art. XVIII alin. (2), (7)' },
+    grad: { name: 'Salariu de grad', status: 'fluturas', formula: 'suma din fluturaș', source: 'Legea-cadru nr. 153/2017, Anexa VI', article: 'salariul gradului profesional' },
+    noapte: { name: 'Spor ore de noapte', rate: 0.25, status: 'estimat', formula: '25% × baza orară × ore de noapte (22:00–06:00), din ture cu minimum 3 ore de noapte',
+      condition: 'Baza orară se calibrează automat din fluturaș când ai în aplicație și turele lunii respective.', source: 'Legea-cadru nr. 153/2017', article: 'art. 20 alin. (1)' },
+    sporuri: { name: 'Sporuri fixe (condiții grele și toxice etc.)', status: 'fluturas', formula: 'sumele din fluturaș', source: 'Legea-cadru nr. 153/2017, Anexa VI', article: 'art. 23, art. 25 (plafon)' },
+    majLunara: { name: 'Majorare salariu lunar', status: 'fluturas', formula: 'suma din ultimul fluturaș', source: 'fluturașul tău', article: '—' },
+    cas: { name: 'Contribuția individuală la bugetul de stat', rate: 0.25, status: 'confirmat', formula: '25% × total brut realizat', source: 'Codul fiscal · fluturașul tău', article: 'contribuție 25%' },
+    cass: { name: 'CASS', rate: 0.10, status: 'confirmat', formula: '10% × total brut realizat', source: 'Codul fiscal · fluturașul tău', article: 'contribuție 10%' },
+    impozit: { name: 'Impozit pe venit', rate: 0.10, status: 'confirmat', formula: '10% × (brut realizat − contribuții − deducere personală)', source: 'Codul fiscal · fluturașul tău', article: 'impozit 10%' },
+  },
 }];
 export const ruleset = (y, m) => { const k = `${y}-${String(m + 1).padStart(2, '0')}-15`; return RULESETS.find(r => k >= r.validFrom && k <= r.validTo) || RULESETS[0]; };
-
 const num = v => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+const r0 = Math.round;
+const mk = (y, m) => `${y}-${String(m + 1).padStart(2, '0')}`;
 
-/** Full calculation for a month. */
+/** Lei per night hour: learned from a payslip month whose shifts are in the app, else 25% × (funcție + OUG + grad) ÷ normă. */
+export function nightRate(y, m) {
+  const P = S.profile; const p = pontaj(y, m); const norm = p.norm.hours || 168;
+  for (const [k, f] of Object.entries(S.payslips || {}).sort().reverse()) {
+    if (!f.noapte) continue;
+    const [yy, mm] = k.split('-').map(Number); const pp = pontaj(yy, mm - 1);
+    if (pp.nightEligible >= 8) return { rate: f.noapte / pp.nightEligible, calibrated: k };
+  }
+  const base = num(P.salFunctie) + num(P.majorareOUG) + num(P.salGrad) + num(P.salGradatie);
+  return { rate: 0.25 * base / norm, calibrated: null };
+}
+
+/** Full month calculation, same structure and rounding as the payslip. */
 export function calc(y, m) {
-  const P = S.profile; const R = ruleset(y, m); const p = pontaj(y, m);
-  const rule = id => R.rules.find(r => r.id === id);
-  const base = num(P.salFunctie) + num(P.salGrad) + num(P.salGradatie);
+  const P = S.profile; const R = ruleset(y, m); const rr = R.rules; const p = pontaj(y, m);
   const norm = p.norm.hours || 168;
-  const hourly = base / norm;
-  const extras = (P.sporuri || []).filter(s => num(s.amount) > 0);
-  const comp = [];
-  comp.push({ ...rule('baza'), amount: base, detail: [['Salariu de funcție', num(P.salFunctie)], ['Salariu de grad', num(P.salGrad)], ['Gradație', num(P.salGradatie)]] });
-  comp.push({ ...rule('noapte'), amount: rule('noapte').rate * hourly * p.nightEligible,
-    detail: [['Ore de noapte în luna aceasta', p.night], ['Ore eligibile (≥ 3 h/tură)', p.nightEligible], ['Norma lunară', norm], ['Salariu orar', hourly]] });
-  comp.push({ ...rule('weekend'), amount: rule('weekend').rate * hourly * p.paidWeekend, hoursInfo: p.weekend,
-    detail: [['Ore în weekend', p.weekend], ['Marcate „plătite”', p.paidWeekend], ['Salariu orar', hourly]] });
-  comp.push({ ...rule('sarbatori'), amount: rule('sarbatori').rate * hourly * p.paidHoliday, hoursInfo: p.holiday,
-    detail: [['Ore în sărbători legale', p.holiday], ['Marcate „plătite”', p.paidHoliday], ['Salariu orar', hourly]] });
-  comp.push({ ...rule('suplimentare'), hoursInfo: p.extra, amount: rule('suplimentare').rate * hourly * p.paidExtra,
-    detail: [['Ore suplimentare', p.extra], ['Marcate „plătite”', p.paidExtra], ['Rămase de compensat cu timp liber', Math.max(0, p.extra - p.paidExtra)]] });
-  const otherSum = extras.reduce((a, s) => a + num(s.amount), 0);
-  comp.push({ ...rule('alte'), amount: otherSum, detail: extras.map(s => [s.name || 'Spor', num(s.amount)]) });
-  const brut = comp.reduce((a, c) => a + c.amount, 0);
-  const ret = num(P.retineri);
+  const functie = num(P.salFunctie), oug = num(P.majorareOUG), grad = num(P.salGrad) + num(P.salGradatie);
+  const hourlyF = functie / norm;
+  const slip = S.payslips?.[mk(y, m)] || null;
+  const whHours = p.paidWeekend + p.paidHoliday + num(S.whPaid?.[mk(y, m)]);
+  const wh = r0(rr.wh.rate * hourlyF * (whHours + p.paidExtra));
+  const nr = nightRate(y, m);
+  // with no shifts in the app for that month, the scanned payslip is the source for the night bonus
+  const noapte = p.nightEligible > 0 ? r0(nr.rate * p.nightEligible) : (slip?.noapte ?? 0);
+  const sporuri = (P.sporuri || []).filter(s => num(s.amount) > 0);
+  const sporSum = sporuri.reduce((a, s) => a + num(s.amount), 0);
+  const majLunara = num(P.majorareLunara);
+  const functieTotal = functie + oug + wh;
+  const brut = functieTotal + grad + sporSum + noapte;
+  const brutRealizat = brut + majLunara;
+  const cas = r0(brutRealizat * rr.cas.rate), cass = r0(brutRealizat * rr.cass.rate);
+  const deducere = num(P.deducere);
+  const venit = Math.max(0, brutRealizat - cas - cass - deducere);
+  const impozit = r0(venit * rr.impozit.rate);
+  const retineri = num(P.retineri);
+  const net = venit - impozit - retineri;
+  const hrana = num(P.hrana), echipare = num(P.echipare);
+  const comp = [
+    { id: 'functie', ...rr.functie, amount: functie },
+    { id: 'oug', ...rr.oug, amount: oug },
+    { id: 'wh', ...rr.wh, amount: wh, hoursInfo: p.compensable, detail: [['Ore weekend/sărbători în luna asta', p.wh ?? (p.weekend + p.holiday)], ['Ore marcate „plătite”', whHours + p.paidExtra], ['Salariu de funcție ÷ normă', hourlyF], ['× 75%', rr.wh.rate * hourlyF]] },
+    { id: 'grad', ...rr.grad, amount: grad },
+    { id: 'sporuri', ...rr.sporuri, amount: sporSum, detail: sporuri.map(s => [s.name || 'Spor', num(s.amount)]) },
+    { id: 'noapte', ...rr.noapte, status: nr.calibrated || (!p.nightEligible && slip?.noapte) ? 'fluturas' : 'estimat', amount: noapte, detail: [['Ore de noapte eligibile', p.nightEligible], ['Lei / oră de noapte', nr.rate], ['Calibrat din fluturaș', nr.calibrated ? nr.calibrated : 'nu încă']] },
+    { id: 'majLunara', ...rr.majLunara, amount: majLunara },
+  ];
+  const deductions = [
+    { id: 'cas', ...rr.cas, amount: cas }, { id: 'cass', ...rr.cass, amount: cass },
+    { id: 'impozit', ...rr.impozit, amount: impozit, detail: [['Venit impozabil', venit], ['Deducere personală', deducere]] },
+    { id: 'retineri', name: 'Alte rețineri', status: 'introdus', formula: 'din fluturaș (ex. CAR, cotizații)', source: 'fluturașul tău', article: '—', amount: retineri },
+  ];
   return {
-    ruleset: R, base, hourly, norm, p, comp, brut,
-    retineri: ret || null, net: ret ? brut - ret : null,
-    owedHours: p.compensable, hasProfile: base > 0,
+    ruleset: R, norm, hourly: hourlyF, p, comp, deductions, slip,
+    functieTotal, brut, brutRealizat, cas, cass, venit, impozit, retineri, net, hrana, echipare, card: net + hrana + echipare,
+    owedHours: p.compensable, hasProfile: functie > 0,
   };
 }
 export const lei = v => `${Math.round(v).toLocaleString('ro-RO')} lei`;

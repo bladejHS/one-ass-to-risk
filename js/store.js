@@ -21,12 +21,12 @@ export const DEFAULT_TYPES = [
 const EMPTY_PROFILE = {
   nume: '', prenume: '', foto: '', email: '', telefon: '',
   institutie: 'Poliția Română', inspectorat: '', judet: '', structura: '', subunitate: '', functie: '', grad: '', gradatie: '', vechime: '', dataIncadrarii: '',
-  salFunctie: '', salGrad: '', salGradatie: '', sporuri: [], retineri: '', program: '8',
+  salFunctie: '', majorareOUG: '', salGrad: '', salGradatie: '', majorareLunara: '', sporuri: [], retineri: '', deducere: '', hrana: '', echipare: '', program: '8',
 };
 const fresh = () => ({
   v: 1, types: JSON.parse(JSON.stringify(DEFAULT_TYPES)), shifts: {}, tasks: {}, days: {}, notes: {}, aliases: {}, prefName: '', created: Date.now(),
   profile: { ...EMPTY_PROFILE }, settings: { theme: 'auto', countdown: true, onboarded: false, pin: false, notif: true },
-  team: [], swaps: [], leaves: [], recov: [], notifs: [], audit: [], roster: {},
+  team: [], swaps: [], leaves: [], recov: [], notifs: [], audit: [], roster: {}, payslips: {}, whPaid: {}, merits: {},
 });
 
 function valid(o) { return o && o.v === 1 && Array.isArray(o.types) && o.shifts && typeof o.shifts === 'object'; }

@@ -14,6 +14,7 @@ function colleagues() {
   const m = new Map();
   for (const c of S.team) m.set(c.name, { ...c, shared: 0, next: null });
   const tk = todayKey();
+  for (const nm of Object.keys(S.roster || {})) if (!m.has(nm)) m.set(nm, { id: 'roster-' + nm, name: nm, role: 'Din planificare', auto: true, shared: 0, next: null });
   for (const [k, d] of Object.entries(S.days)) for (const p of d.partners || []) {
     if (!m.has(p)) m.set(p, { id: 'auto-' + p, name: p, role: 'Coleg de tură', auto: true, shared: 0, next: null });
     const c = m.get(p); if (k.slice(0, 7) === tk.slice(0, 7)) c.shared++; if (k >= tk && (!c.next || k < c.next)) c.next = k;
@@ -26,9 +27,9 @@ export function viewTeam() {
   let body;
   if (tab === 'colegi') {
     const list = colleagues();
-    body = list.length ? `<div class="people">${list.map((c, i) => `<div class="person" style="--i:${i}"><span class="avatar ini" style="width:42px;height:42px;font-size:15px">${esc(c.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase())}</span>
-        <div class="pp-m"><b>${esc(c.name)}</b><span>${esc(c.role || 'Coleg')}${c.next ? ` · următoarea tură împreună ${dShort(c.next)}` : ''}</span></div>${c.shared ? `<span class="pill ok">${c.shared} ture</span>` : ''}</div>`).join('')}</div>
-      <p class="muted small">Colegii apar automat din planificare: cei care sunt în aceeași tură cu tine. Datele salariale nu sunt partajate cu nimeni.</p>`
+    body = list.length ? `<div class="people">${list.map((c, i) => `<button class="person" style="--i:${i}" data-act="edit-colleague" data-name="${esc(c.name)}" aria-label="Editează ${esc(c.name)}"><span class="avatar ini" style="width:42px;height:42px;font-size:15px">${esc(c.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase())}</span>
+        <div class="pp-m"><b>${esc(c.name)}</b><span>${esc(c.role || 'Coleg')}${c.next ? ` · următoarea tură împreună ${dShort(c.next)}` : ''}</span></div>${c.shared ? `<span class="pill ok">${c.shared} ture</span>` : ''}<span class="pp-edit">${ic('pencil')}</span></button>`).join('')}</div>
+      <p class="muted small">Atinge un coleg ca să-i corectezi numele — se schimbă peste tot: în calendar, în patrulă, în schimburi. Colegii apar automat din planificare; datele salariale nu sunt partajate cu nimeni.</p>`
       : empty('users', 'Încă nu ai colegi', 'Încarcă planificarea și îi adaug automat pe cei din aceeași tură cu tine, sau adaugă-i manual.');
     body += `<button class="btn ghost wide" data-act="add-colleague">${ic('plus')} Adaugă coleg</button>`;
   } else {
@@ -41,6 +42,29 @@ export function viewTeam() {
   }
   return `${pageHead('Echipa mea')}${seg}${body}`;
 }
+/** Rename a colleague everywhere (team, patrol partners, roster, swaps). */
+function renameColleague(from, to) {
+  if (!to || from === to) return;
+  const t = S.team.find(x => x.name === from);
+  if (t) t.name = to; else if (!S.team.some(x => x.name === to)) S.team.push({ id: newId(), name: to, role: 'Coleg de tură' });
+  S.team = S.team.filter((x, i, a) => a.findIndex(y => y.name === x.name) === i);
+  for (const d of Object.values(S.days)) if (d.partners?.includes(from)) d.partners = [...new Set(d.partners.map(p => (p === from ? to : p)))];
+  for (const d of Object.values(S.days)) if (d.swapWith === from) d.swapWith = to;
+  if (S.roster?.[from]) { S.roster[to] = { ...(S.roster[to] || {}), ...S.roster[from] }; delete S.roster[from]; }
+  for (const sw of S.swaps) if (sw.with === from) sw.with = to;
+  audit(`Coleg redenumit: ${from} → ${to}`);
+}
+actions['edit-colleague'] = el => {
+  const name = el.dataset.name; const t = S.team.find(x => x.name === name);
+  formSheet('Editează colegul', [
+    { f: 'name', l: 'Nume și prenume', req: true, val: name },
+    { f: 'role', l: 'Funcție / grad', val: t?.role || '', ph: 'ex: Agent' },
+  ], {}, v => {
+    renameColleague(name, v.name);
+    const tt = S.team.find(x => x.name === v.name); if (tt) tt.role = v.role || tt.role; else S.team.push({ id: newId(), name: v.name, role: v.role });
+    save(); nav.refresh(0, true); return 'Nume salvat';
+  });
+};
 actions.ttab = el => { ui.teamTab = el.dataset.v; nav.refresh(0); };
 actions['add-colleague'] = () => formSheet('Adaugă coleg', [{ f: 'name', l: 'Nume și prenume', req: true }, { f: 'role', l: 'Funcție / grad', ph: 'ex: Agent' }], {}, v => { S.team.push({ id: newId(), name: v.name.trim(), role: v.role.trim() }); audit(`Coleg adăugat: ${v.name}`); save(); nav.refresh(0, true); return 'Coleg adăugat'; });
 actions['new-swap'] = () => {
@@ -112,8 +136,11 @@ export const PROFILE_SECTIONS = {
     { f: 'institutie', l: 'Instituție' }, { f: 'inspectorat', l: 'Inspectorat', ph: 'ex: IPJ Brașov' }, { f: 'judet', l: 'Județ' }, { f: 'structura', l: 'Structură', ph: 'ex: Ordine publică' }, { f: 'subunitate', l: 'Subunitate' },
     { f: 'functie', l: 'Funcție', ph: 'ex: Agent de poliție' }, { f: 'grad', l: 'Grad profesional', ph: 'ex: Agent' }, { f: 'gradatie', l: 'Gradație', ph: 'ex: 3' }, { f: 'vechime', l: 'Vechime (ani)', type: 'number', min: 0, max: 60 }, { f: 'dataIncadrarii', l: 'Data încadrării', type: 'date' }] },
   salariu: { title: 'Date salariale', icon: 'wallet', fields: [
-    { f: 'salFunctie', l: 'Salariu de funcție (lei)', type: 'number', min: 0, step: 1 }, { f: 'salGrad', l: 'Salariu de grad (lei)', type: 'number', min: 0, step: 1 }, { f: 'salGradatie', l: 'Gradație (lei)', type: 'number', min: 0, step: 1 },
-    { f: 'retineri', l: 'Rețineri lunare (lei, opțional)', type: 'number', min: 0, step: 1 }], note: 'Copiază sumele din fluturaș. Rămân doar pe telefonul tău (criptate dacă pui PIN).' },
+    { f: 'salFunctie', l: 'Salariu de funcție (lei)', type: 'number', min: 0, step: 1 }, { f: 'majorareOUG', l: 'Majorare cf. art. VIII OUG 26/2024 (lei)', type: 'number', min: 0, step: 1 },
+    { f: 'salGrad', l: 'Salariu de grad (lei)', type: 'number', min: 0, step: 1 }, { f: 'salGradatie', l: 'Gradație separată (lei, dacă apare pe fluturaș)', type: 'number', min: 0, step: 1 },
+    { f: 'majorareLunara', l: 'Majorare salariu lunar (lei)', type: 'number', min: 0, step: 1 }, { f: 'deducere', l: 'Deducere personală (lei)', type: 'number', min: 0, step: 1 },
+    { f: 'retineri', l: 'Alte rețineri lunare (lei)', type: 'number', min: 0, step: 1 }, { f: 'hrana', l: 'Norme de hrană (lei)', type: 'number', min: 0, step: 1 }, { f: 'echipare', l: 'Norma de echipare (lei)', type: 'number', min: 0, step: 1 }],
+    note: 'Cel mai simplu: scanează fluturașul din pagina Salariu și se completează singur. Sporurile fixe (condiții grele etc.) le găsești la „Sporuri și alte drepturi”. Datele rămân doar pe telefon (criptate dacă pui PIN).' },
   program: { title: 'Programul de lucru', icon: 'clock', fields: [{ f: 'program', l: 'Program', type: 'select', opts: [['8', 'Program de 8 ore'], ['12', 'Program de 12 ore'], ['24', 'Program de 24 de ore'], ['12/24', 'Ture 12/24'], ['12/48', 'Ture 12/48'], ['24/72', 'Ture 24/72'], ['custom', 'Program personalizat']] }] },
 };
 export function viewProfile() {
@@ -126,6 +153,7 @@ export function viewProfile() {
     <section class="card menu">
       <button class="menu-row" data-go="setari"><span class="mr-ic">${ic('gear')}</span><span class="mr-t"><b>Setări aplicație</b><small>Temă, PIN, backup, tipuri de tură</small></span>${ic('right')}</button>
       <button class="menu-row" data-go="notificari"><span class="mr-ic">${ic('bell')}</span><span class="mr-t"><b>Notificări</b><small>${unread() ? `${unread()} necitite` : 'La zi'}</small></span>${ic('right')}</button>
+      <button class="menu-row" data-go="merite"><span class="mr-ic">${ic('trophy')}</span><span class="mr-t"><b>Activități de merit</b><small>Ce ai realizat în ture</small></span>${ic('right')}</button>
       <button class="menu-row" data-go="notite"><span class="mr-ic">${ic('note')}</span><span class="mr-t"><b>Notițe</b><small>Jurnalul zilelor</small></span>${ic('right')}</button>
       <button class="menu-row" data-go="import"><span class="mr-ic">${ic('camera')}</span><span class="mr-t"><b>Încarcă planificarea</b><small>Poză, Excel, text sau rotație</small></span>${ic('right')}</button>
       <button class="menu-row" data-act="about"><span class="mr-ic">${ic('info')}</span><span class="mr-t"><b>Despre WorkShift</b><small>Produs independent · v3</small></span>${ic('right')}</button>

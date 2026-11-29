@@ -4,9 +4,11 @@ import { todayKey } from './dates.js';
 import { $, $$, esc, haptic, actions, ui, nav, animateIn, ripple, reduced, closeSheet } from './core.js';
 import { ic, mark, wordmark, flag } from './icons.js';
 import { dur, refreshNotifs, unread } from './views/shared.js';
-import { viewHome, viewCal, viewShift, viewPontaj, viewSalary, viewReports } from './views/main.js';
+import { viewHome, viewCal, viewShift, viewPontaj, viewReports } from './views/main.js';
+import { viewSalary } from './views/salary.js';
 import { viewTeam, viewLeaves, viewRecov, viewProfile, viewSettings, viewNotifs, viewNotes, onboarding, register, lockScreen, applyTheme, setTheme } from './views/more.js';
 import { viewImp } from './views/import.js';
+import { viewMerits } from './views/merits.js';
 
 const TABS = [['home', 'home', 'Acasă'], ['cal', 'cal', 'Calendar'], ['pontaj', 'clock', 'Pontaj'], ['salariu', 'wallet', 'Salariu'], ['profil', 'user', 'Profil']];
 const ROUTES = {
@@ -24,6 +26,7 @@ const ROUTES = {
   notificari: { back: 'home', render: viewNotifs, title: 'Notificări' },
   notite: { back: 'profil', render: viewNotes, title: 'Notițe' },
   import: { back: 'home', render: viewImp, title: 'Încarcă' },
+  merite: { back: 'home', render: viewMerits, title: 'Activități de merit' },
 };
 const scrollMem = {};
 let depth = 0, lastRoute = null, hiddenAt = 0;

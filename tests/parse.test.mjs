@@ -145,3 +145,19 @@ test('holidays and hour split', () => {
   // Friday S2 14–22 = no night
   assert.equal(splitHours('2026-12-04', '14:00', '22:00').night, 0);
 });
+
+import { parseLines, reconcile } from '../js/payslip.js';
+test('payslip: OCR lines → fields, CNP dropped, arithmetic fills gaps', () => {
+  const lines = ['BETERINGHE TEST # OCTOMBRIE 2026', 'CNP: 1234567890123', 'Salariu de functie (total)   6158', '- Salariu de functie   4430',
+    '- Maj. samb., dum., sarbatori legale/libere neacordate 75%: 54 ore   1019', '- Majorare cf. art.VIII OUG 26/2024   709', 'Salariu de grad   1980',
+    'Sporuri, indemnizatii', '- Conditii grele si toxic.   192', '- Ore de noapte   346', 'Total brut   8676', 'Majorare salariu lunar   335', 'Total brut realizat   9011',
+    'Tontributia individuala la bugetul de stat   2253', 'TASS   50:', 'Deducere personala de baza (0 persoane in intretinere)   0', 'Ven:t impozabil   5857', 'TotaI impozit   588', 'Rest de plata   5266', 'Norme de hrana 1125', 'Norma de echipare 622'];
+  const p = parseLines(lines);
+  assert.equal(p.month, '2026-10');
+  assert.equal(JSON.stringify(p).includes('1234567890123'), false);
+  assert.deepEqual(p.sporuri, [{ name: 'Conditii grele si toxic.', amount: 192 }]);
+  assert.equal(p.fields.whHours, 54);
+  const r = reconcile(p);
+  assert.equal(r.f.cass, 901); assert.equal(r.f.impozit, 586); assert.equal(r.f.retineri, 5); assert.equal(r.f.card, 7013);
+  assert.ok(r.checks.every(c => c[1]));
+});
