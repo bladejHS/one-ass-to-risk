@@ -120,7 +120,7 @@ function calMonth(y, m) {
       <div class="cal-key"><span><i class="mk-task"></i>task</span><span><i class="mk-pat"></i>colegi</span><span><i class="mk-note"></i>notiță</span><span><i class="mk-ot"></i>ore supl.</span><span><i class="mk-merit"></i>merit</span><span class="fk">F forțare</span><span class="sw">⇄ schimb</span></div>
     </section>`;
 }
-const mateShort = ps => { const first = ps[0].split(/\s+/)[0]; return ps.length > 1 ? `${first} +${ps.length - 1}` : first; };
+const mateShort = ps => ps[0].split(/\s+/)[0];
 function daySummary(k) {
   const s = shiftOf(k); const h = dayHours(k); const info = dayInfo(k);
   return `<button class="day-sum" data-go="tura/${k}" style="--c:${s ? s.t.color : '#94A3B8'}">
