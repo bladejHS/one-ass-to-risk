@@ -47,7 +47,7 @@ export function viewHome() {
     <button class="stat" data-go="pontaj">${ring(pctNorm, { size: 46, stroke: 5, label: ic('clock') })}<b><span data-count="${p.worked}" data-fmt="h">0</span> h</b><span>Ore lucrate în ${MONTHS[m]}</span></button>
     <button class="stat" data-go="cal"><span class="stat-ic blue">${ic('cal')}</span><b data-count="${p.shifts}">0</b><span>Ture luna aceasta</span></button>
     <button class="stat" data-go="cal"><span class="stat-ic green">${ic('palm')}</span><b data-count="${p.freeDays + p.recDays}">0</b><span>Zile libere</span></button>
-    <button class="stat money" data-go="salariu"><span class="stat-ic gold">${ic('wallet')}</span>${sal.hasProfile ? `<b><span data-count="${sal.net}" data-fmt="lei">0</span> <small>lei</small></b><span>Rest de plată estimat</span>` : `<b class="sm">Scanează fluturașul</b><span>pentru estimare</span>`}</button>
+    <button class="stat money" data-go="salariu"><span class="stat-ic gold">${ic('wallet')}</span>${sal.hasProfile ? `<b><span data-count="${sal.card}" data-fmt="lei">0</span> <small>lei</small></b><span>Îți intră în cont</span>` : `<b class="sm">Scanează fluturașul</b><span>pentru estimare</span>`}</button>
   </div>`;
   const quick = [['cal', 'cal', 'Calendar'], ['pontaj', 'clock', 'Pontaj'], ['salariu', 'wallet', 'Salariu'], ['echipa', 'users', 'Echipă'], ['concedii', 'palm', 'Concedii'], ['merite', 'trophy', 'Merite'], ['rapoarte', 'chart', 'Rapoarte'], ['import', 'camera', 'Încarcă']];
   // weekly hours (this month)

@@ -21,7 +21,7 @@ export const RULESETS = [{
     wh: { name: 'Sâmbete, duminici, sărbători legale/libere neacordate', rate: 0.75, status: 'confirmat', formula: '75% × salariul de funcție ÷ norma lunară × orele lucrate în weekend/sărbători, cel mult 60 de ore pe lună',
       condition: 'Se plătesc până la 60 de ore pe lună (cum se aplică în unitatea ta); orele care trec de 60 se compensează cu timp liber, în 90 de zile.', source: 'Legea nr. 141/2025 · fluturașul tău (75%: 54 ore = 1.019 lei)', article: 'art. XVIII alin. (2), (7)' },
     grad: { name: 'Salariu de grad', status: 'fluturas', formula: 'suma din fluturaș', source: 'Legea-cadru nr. 153/2017, Anexa VI', article: 'salariul gradului profesional' },
-    noapte: { name: 'Spor ore de noapte', rate: 0.25, status: 'estimat', formula: '25% × baza orară × ore de noapte (22:00–06:00), din ture cu minimum 3 ore de noapte',
+    noapte: { name: 'Spor ore de noapte', rate: 0.25, status: 'estimat', formula: '25% × salariul de funcție ÷ norma lunară × ore de noapte (22:00–06:00), din ture cu minimum 3 ore de noapte',
       condition: 'Baza orară se calibrează automat din fluturaș când ai în aplicație și turele lunii respective.', source: 'Legea-cadru nr. 153/2017', article: 'art. 20 alin. (1)' },
     sporuri: { name: 'Sporuri fixe (condiții grele și toxice etc.)', status: 'fluturas', formula: 'sumele din fluturaș', source: 'Legea-cadru nr. 153/2017, Anexa VI', article: 'art. 23, art. 25 (plafon)' },
     majLunara: { name: 'Majorare salariu lunar', status: 'fluturas', formula: 'suma din ultimul fluturaș', source: 'fluturașul tău', article: '—' },
@@ -43,8 +43,8 @@ export function nightRate(y, m) {
     const [yy, mm] = k.split('-').map(Number); const pp = pontaj(yy, mm - 1);
     if (pp.nightEligible >= 8) return { rate: f.noapte / pp.nightEligible, calibrated: k };
   }
-  const base = num(P.salFunctie) + num(P.majorareOUG) + num(P.salGrad) + num(P.salGradatie);
-  return { rate: 0.25 * base / norm, calibrated: null };
+  // 25% of the salariu de funcție per hour (same base as the 75% weekend rate on the payslip)
+  return { rate: 0.25 * num(P.salFunctie) / norm, calibrated: null };
 }
 
 /** Full month calculation, same structure and rounding as the payslip. */
@@ -87,7 +87,7 @@ export function calc(y, m) {
     { id: 'retineri', name: 'Alte rețineri', status: 'introdus', formula: 'din fluturaș (ex. CAR, cotizații)', source: 'fluturașul tău', article: '—', amount: retineri },
   ];
   return {
-    ruleset: R, norm, hourly: hourlyF, p, comp, deductions, slip,
+    ruleset: R, norm, hourly: hourlyF, p, comp, deductions, slip, nightInfo: nr,
     functieTotal, brut, brutRealizat, cas, cass, venit, impozit, retineri, net, hrana, echipare, card: net + hrana + echipare,
     owedHours: p.compensable, hasProfile: functie > 0,
   };

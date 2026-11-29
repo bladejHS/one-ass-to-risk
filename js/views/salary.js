@@ -24,6 +24,18 @@ function acc(x, i, minus = false) {
       <p class="src">${ic('info')} ${esc(x.source)} · ${esc(x.article)}</p></div></div></div>`;
 }
 
+/** Plain list of what the number is built on, and what could still differ. */
+function precision(c) {
+  if (c.slip) return '';
+  const nr = c.nightInfo; const items = [];
+  items.push(['ok', 'Salariul de funcție, majorarea OUG, gradul, sporurile fixe, hrana și echiparea: exact ca pe ultimul fluturaș scanat.']);
+  items.push(['ok', 'Contribuțiile (25% + 10%) și impozitul (10%): aceleași formule care dau exact fluturașul tău din octombrie.']);
+  items.push(['ok', `Weekend și sărbători: ${fmtH(c.p.whPaid)} h × 75% (max. 60 h), din turele planificate.`]);
+  items.push([nr.calibrated ? 'ok' : 'warn', nr.calibrated ? `Ore de noapte: tarif calibrat din fluturașul pe ${nr.calibrated}.` : `Ore de noapte: ${fmtH(c.p.nightEligible)} h × 25% din salariul de funcție ÷ normă (${(nr.rate).toFixed(2).replace('.', ',')} lei/h). Devine sigur după ce scanezi fluturașul unei luni pe care o ai și în calendar.`]);
+  items.push(['warn', 'Majorarea salariului lunar și reținerile le iau din ultimul fluturaș; dacă se schimbă, se schimbă și suma.']);
+  if (!c.p.shifts) items.unshift(['warn', 'Nu ai ture în luna asta — încarcă planificarea ca să calculez orele de noapte și de weekend.']);
+  return `<section class="card precision"><div class="card-head"><h2>Cât de sigură e suma</h2></div>${items.map(([k, t]) => `<div class="pr-row ${k}"><span>${k === 'ok' ? '✓' : '!'}</span><p>${esc(t)}</p></div>`).join('')}</section>`;
+}
 export function viewSalary() {
   ui.sm ||= cur(); const { y, m } = ui.sm; const c = calc(y, m);
   const scanBtn = `<div class="scan-row"><label class="btn primary scan-btn">${ic('camera')} Fă o poză<input type="file" accept="image/*" capture="environment" class="slip-in" hidden></label><label class="btn ghost scan-btn">${ic('up')} Poză sau PDF<input type="file" accept="image/*,application/pdf,.pdf" class="slip-in" hidden></label></div>
@@ -32,7 +44,7 @@ export function viewSalary() {
     ${empty('wallet', 'Scanează un fluturaș', 'Fă o poză fluturașului (sau ecranului cu fluturașul). Completez singur salariul de funcție, gradul, sporurile, reținerile și normele, apoi calculez fiecare lună ca pe fluturaș.', scanBtn)}
     <button class="btn ghost wide" data-act="edit-profile" data-sec="salariu">${ic('pencil')} Completez manual</button>`;
   const pm = shiftMonth(y, m, -1); const prev = calc(pm.y, pm.m);
-  const diff = prev.hasProfile && prev.net ? (c.net - prev.net) / prev.net * 100 : null;
+  const diff = prev.hasProfile && (prev.p.shifts || prev.slip) && (c.p.shifts || c.slip) && prev.card ? (c.card - prev.card) / prev.card * 100 : null;
   const slip = c.slip;
   const hist = [...new Set([...monthsWithData(), ...Object.keys(S.payslips || {})])].sort().slice(-6).map(k => { const [yy, mm] = k.split('-').map(Number); const real = S.payslips?.[k]; return { label: MONTHS[mm - 1].slice(0, 3), value: real?.rest ?? calc(yy, mm - 1).net }; });
   const realCard = slip ? (() => {
@@ -43,12 +55,15 @@ export function viewSalary() {
   })() : '';
   return `${pageHead('Salariu', 'Calcul pe structura fluturașului')}${monthNav(y, m, 'smonth')}
     <section class="money-card"><div class="mc-anim"></div>
-      <span class="mc-l">Rest de plată estimat · ${MONTHS[m]} ${y}</span>
-      <b class="mc-v"><span data-count="${c.net}" data-fmt="lei">0</span> <small>lei</small></b>
-      <div class="mc-row">${diff != null ? `<span class="trend ${diff >= 0 ? 'up' : 'down'}">${ic('trend')} ${diff >= 0 ? '+' : ''}${diff.toFixed(1).replace('.', ',')}% față de ${MONTHS[pm.m]}</span>` : ''}${c.hrana || c.echipare ? `<span class="net">Pe card <b>${lei(c.card)}</b></span>` : ''}</div>
-      <div class="mc-split"><div><span>Brut realizat</span><b>${lei(c.brutRealizat)}</b></div><div><span>Contribuții + impozit</span><b>${lei(c.cas + c.cass + c.impozit)}</b></div><div><span>Norme hrană + echipare</span><b>${lei(c.hrana + c.echipare)}</b></div></div>
+      <span class="mc-l">Îți intră în cont · salariul pe ${MONTHS[m]} ${y}</span>
+      <b class="mc-v"><span data-count="${c.card}" data-fmt="lei">0</span> <small>lei</small></b>
+      <span class="mc-pay">${ic('cal')} se plătește în ${MONTHS[(m + 1) % 12]}${m === 11 ? ` ${y + 1}` : ''} · ${c.p.shifts ? `calculat din ${c.p.shifts} ture planificate` : 'nu ai ture planificate în luna asta'}</span>
+      <div class="mc-row">${diff != null ? `<span class="trend ${diff >= 0 ? 'up' : 'down'}">${ic('trend')} ${diff >= 0 ? '+' : ''}${diff.toFixed(1).replace('.', ',')}% față de ${MONTHS[pm.m]}</span>` : ''}<span class="net">Rest de plată <b>${lei(c.net)}</b></span></div>
+      <div class="mc-split"><div><span>Rest de plată</span><b>${lei(c.net)}</b></div><div><span>Norme de hrană</span><b>${lei(c.hrana)}</b></div><div><span>Norma de echipare</span><b>${lei(c.echipare)}</b></div></div>
+      <div class="mc-split"><div><span>Brut realizat</span><b>${lei(c.brutRealizat)}</b></div><div><span>Contribuții + impozit</span><b>${lei(c.cas + c.cass + c.impozit)}</b></div><div><span>Alte rețineri</span><b>${lei(c.retineri)}</b></div></div>
     </section>
     ${realCard}
+    ${precision(c)}
     <section class="card"><div class="card-head"><h2>Weekend și sărbători plătite în ${MONTHS[m]}</h2>${S.whPaid?.[mkey(y, m)] != null ? '<button class="link" data-act="whp-auto">Automat</button>' : '<span class="tag">automat</span>'}</div>
       <div class="ot-row"><button class="ot-step" data-act="whp" data-d="-1" aria-label="Minus o oră">−</button><div class="ot-val"><b>${fmtH(c.p.whPaid)}</b><span>din ${fmtH(c.p.wh)} h · max 60</span></div><button class="ot-step" data-act="whp" data-d="1" aria-label="Plus o oră">+</button>
       <div class="ot-quick">${[8, 12, 24].map(h => `<button data-act="whp" data-d="${h}">+${h} h</button>`).join('')}</div></div>
@@ -122,7 +137,14 @@ function review(res) {
         });
         if (f.whHours) { S.whPaid ||= {}; S.whPaid[month] = f.whHours; }
         audit(`Fluturaș scanat: ${month}`); save();
-      }).then(() => setTimeout(() => { closeSheet(); const [yy, mm] = month.split('-').map(Number); ui.sm = { y: yy, m: mm - 1 }; toast('Fluturaș salvat — profilul e completat'); nav.refresh(0, true); }, 400));
+      }).then(() => setTimeout(() => {
+        closeSheet();
+        const planned = monthsWithData().filter(k => k >= month).sort().pop() || monthsWithData().sort().pop();
+        const target = planned || month; const [yy, mm] = target.split('-').map(Number); ui.sm = { y: yy, m: mm - 1 };
+        const c = calc(yy, mm - 1);
+        toast(planned && planned !== month ? `Salariul pe ${MONTHS[mm - 1]}: îți intră ${lei(c.card)}` : 'Fluturaș salvat — profilul e completat');
+        nav.refresh(0, true);
+      }, 400));
     });
   });
 }
