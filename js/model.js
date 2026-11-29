@@ -102,3 +102,43 @@ export { holidayName };
 export const monthsWithData = () => [...new Set(Object.keys(S.shifts).map(k => k.slice(0, 7)))].sort();
 export const fmtTime = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') + 'm' : ''}`; };
 export { mins };
+
+/* ── shift swaps: who can take my day without anyone getting a forțare ── */
+function spanT(k, id, ov = {}) {
+  const t = typeById(id); if (!t || !t.work) return null;
+  const st = ov.start || t.start, en = ov.end || t.end; if (!st || !en) return null;
+  const a = at(k, st); let b = at(k, en);
+  if (b <= a) b = new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1, b.getHours(), b.getMinutes());
+  return { s: a, e: b };
+}
+/** Hours of rest between shift idA on day kA and shift idB on the next day kB (null if one of them isn't timed work). */
+export function gap(kA, idA, kB, idB, ovA, ovB) { const a = spanT(kA, idA, ovA), b = spanT(kB, idB, ovB); return a && b ? (b.s - a.e) / 36e5 : null; }
+const LEAVE = new Set(['CO', 'CM', 'REC']);
+/**
+ * Everyone from the imported planning who has a different shift on day k.
+ * For each: what I'd get, what they'd get, and the forțări (< 12 h rest) the swap would create.
+ */
+export function swapOptions(k) {
+  const mineId = S.shifts[k] ?? null; const mineT = typeById(mineId);
+  if (mineT && LEAVE.has(mineT.id)) return { list: [], reason: 'leave' };
+  const prev = addDays(k, -1), next = addDays(k, 1);
+  const myPrev = S.shifts[prev] ?? null, myNext = S.shifts[next] ?? null;
+  const ov = d => dayInfo(d);
+  const list = [];
+  for (const [name, days] of Object.entries(S.roster || {})) {
+    const theirs = days[k] ?? null; if (!theirs || theirs === mineId) continue;
+    const tT = typeById(theirs); if (!tT || LEAVE.has(tT.id)) continue;
+    if (!tT.work && !(mineT && mineT.work)) continue;           // nothing to swap
+    const issues = [];
+    const add = (who, from, to, h) => { if (h != null && h < 12) issues.push({ who, from, to, hours: Math.max(0, h) }); };
+    // me: I would work `theirs` on day k
+    add('tu', myPrev, theirs, gap(prev, myPrev, k, theirs, ov(prev)));
+    add('tu', theirs, myNext, gap(k, theirs, next, myNext, {}, ov(next)));
+    // them: they would work `mineId` on day k
+    add(name, days[prev], mineId, gap(prev, days[prev], k, mineId));
+    add(name, mineId, days[next], gap(k, mineId, next, days[next]));
+    list.push({ name, theirs, mine: mineId, issues });
+  }
+  list.sort((a, b) => (a.issues.length - b.issues.length) || a.name.localeCompare(b.name, 'ro'));
+  return { list, reason: Object.keys(S.roster || {}).length ? '' : 'noroster' };
+}

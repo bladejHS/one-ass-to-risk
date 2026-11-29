@@ -282,6 +282,15 @@ function applyImport() {
   ui.cal = { y, m: m - 1 };
   ui.imp = null; ui.calView = 'month';
   for (const nm of new Set(Object.values(crew).flat())) if (!S.team.some(t => t.name === nm)) S.team.push({ id: newId(), name: nm, role: 'Coleg de tură', auto: true });
+  // colleagues' schedules (for finding shift swaps without forțare)
+  if (R.candidates.length > 1) {
+    S.roster ||= {};
+    R.candidates.forEach((cand, i) => {
+      if (i === I.me || !isPerson(cand.label)) return;
+      const nm = prettyName(cand.label); const row = (S.roster[nm] ||= {});
+      for (const e of resolveEntries(cand)) { let id = idOfResolved(I, e.r); if (id && id.startsWith('new:')) id = created[id.slice(4)] || null; if (id) row[e.key] = id; else delete row[e.key]; }
+    });
+  }
   save();
   const nCrew = Object.keys(crew).length;
   toast(`Gata — ${n} zile${nCrew ? ` · colegi în ${nCrew} ture` : ''}`);

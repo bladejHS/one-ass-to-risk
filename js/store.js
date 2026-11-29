@@ -26,7 +26,7 @@ const EMPTY_PROFILE = {
 const fresh = () => ({
   v: 1, types: JSON.parse(JSON.stringify(DEFAULT_TYPES)), shifts: {}, tasks: {}, days: {}, notes: {}, aliases: {}, prefName: '', created: Date.now(),
   profile: { ...EMPTY_PROFILE }, settings: { theme: 'auto', countdown: true, onboarded: false, pin: false, notif: true },
-  team: [], swaps: [], leaves: [], recov: [], notifs: [], audit: [],
+  team: [], swaps: [], leaves: [], recov: [], notifs: [], audit: [], roster: {},
 });
 
 function valid(o) { return o && o.v === 1 && Array.isArray(o.types) && o.shifts && typeof o.shifts === 'object'; }

@@ -1,7 +1,7 @@
 // Acasă, Calendar, Detalii / Adăugare tură, Pontaj, Salariu, Rapoarte.
-import { S, save, typeById, durationH, audit } from '../store.js';
+import { S, save, typeById, durationH, audit, newId } from '../store.js';
 import { MONTHS, DOW, DOW_SHORT, DOW_MON, key, keyOf, parseKey, daysIn, addDays, monIndex, todayKey, shiftMonth, longDate } from '../dates.js';
-import { dayInfo, shiftOf, spanOf, dayHours, isForced, restBefore, pontaj, recoveryBalance, holidayName, monthsWithData } from '../model.js';
+import { dayInfo, shiftOf, spanOf, dayHours, isForced, restBefore, pontaj, recoveryBalance, holidayName, monthsWithData, swapOptions } from '../model.js';
 import { calc, lei, STATUS } from '../salary.js';
 import { bars, donut, legend, line, ring } from '../charts.js';
 import { $, $$, esc, fmtH, toast, haptic, actions, ui, nav, openSheet, closeSheet, repaint, confirmSheet, busy, download, loadScript } from '../core.js';
@@ -184,6 +184,7 @@ export function viewShift(k) {
   const s = shiftOf(k); const info = dayInfo(k); const partners = info.partners || [];
   return `${shiftCard(k)}
     <div class="btn-row"><button class="btn primary" data-act="edit-shift" data-k="${k}">${ic('pencil')} ${s ? 'Modifică tura' : 'Adaugă tură'}</button>${s ? `<button class="btn ghost" data-act="del-shift" data-k="${k}">${ic('trash')} Șterge</button>` : ''}</div>
+    ${swapCard(k)}
     ${s && s.t.work ? `<section class="card"><div class="card-head"><h2>Ore suplimentare</h2></div>
       <div class="ot-row"><button class="ot-step" data-act="ot" data-k="${k}" data-d="-0.5" aria-label="Minus jumătate de oră">−</button><div class="ot-val"><b>${fmtH(info.extra || 0)}</b><span>ore în plus</span></div><button class="ot-step" data-act="ot" data-k="${k}" data-d="0.5" aria-label="Plus jumătate de oră">+</button>
       <div class="ot-quick">${[1, 2, 4].map(n => `<button data-act="ot" data-k="${k}" data-d="${n}">+${n} h</button>`).join('')}</div></div>
@@ -208,6 +209,44 @@ document.addEventListener('submit', e => {
   const na = e.target.closest('.note-add');
   if (na && na.dataset.k) { e.preventDefault(); if (addNote(na.dataset.k, na.text.value)) { toast('Notiță salvată'); nav.refresh(0, true); } else na.text.focus(); }
 });
+
+/* ── who can I swap this day with (no forțare for either of us) ── */
+const tName = id => typeById(id)?.name || 'liber';
+const tCode = id => typeById(id) || { code: 'L', color: '#94A3B8' };
+const initials = n => n.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+function swapCard(k) {
+  if (k < todayKey()) return '';
+  const { list, reason } = swapOptions(k);
+  const pending = new Set(S.swaps.filter(x => x.date === k && x.status === 'asteptare').map(x => x.with));
+  let body;
+  if (reason === 'noroster') body = `<p class="muted small">Încarcă planificarea (poză sau Excel) ca să văd turele colegilor și să-ți spun cu cine poți schimba.</p><button class="btn ghost wide" data-go="import">${ic('camera')} Încarcă planificarea</button>`;
+  else if (reason === 'leave') body = '<p class="muted small">Ești în concediu în ziua asta.</p>';
+  else if (!list.length) body = '<p class="muted small">Toți colegii au aceeași tură ca tine în ziua asta sau sunt în concediu.</p>';
+  else {
+    const ok = list.filter(x => !x.issues.length), forced = list.filter(x => x.issues.length);
+    const row = (o, i) => {
+      const mine = tCode(o.mine), theirs = tCode(o.theirs);
+      const btn = pending.has(o.name) ? '<div class="sw-sent">Cerere trimisă — în așteptare</div>'
+        : `<button class="btn ${o.issues.length ? 'danger-ghost' : 'primary'} sm wide" data-act="swap-ask" data-k="${k}" data-name="${esc(o.name)}" data-theirs="${o.theirs}" data-forced="${o.issues.length ? 1 : ''}">${o.issues.length ? `${ic('alert')} Acceptă` : `${ic('swap')} Cere schimb`}</button>`;
+      return `<div class="sw-opt ${o.issues.length ? 'forced' : 'ok'}" style="--i:${i}">
+        <div class="sw-top"><span class="avatar ini" style="width:38px;height:38px;font-size:13px">${esc(initials(o.name))}</span>
+          <div class="sw-m"><b>${esc(o.name)}</b><span>are <i class="tchip sm" style="--c:${theirs.color}">${esc(theirs.code)}</i> ${esc(tName(o.theirs))}</span></div>
+          ${o.issues.length ? '<span class="pill bad">Forțare</span>' : '<span class="pill ok">Fără forțare</span>'}</div>
+        <div class="sw-swap"><span>Tu iei <b style="color:${theirs.color}">${esc(theirs.code)}</b></span>${ic('swap')}<span>${esc(o.name.split(' ')[0])} ia <b style="color:${mine.color}">${esc(mine.code)}</b></span></div>
+        ${o.issues.length ? `<ul class="sw-issues">${o.issues.map(x => `<li>${x.who === 'tu' ? 'Tu' : esc(x.who)}: ${esc(tName(x.from))} → ${esc(tName(x.to))}, doar <b>${fmtH(x.hours)} h</b> pauză</li>`).join('')}</ul>` : ''}
+        ${btn}</div>`;
+    };
+    body = `${ok.length ? `<div class="sec-label">Fără forțare (${ok.length})</div>${ok.map(row).join('')}` : '<p class="muted small">Nu există schimb fără forțare în ziua asta.</p>'}
+      ${forced.length ? `<details class="sw-more" ${ok.length ? '' : 'open'}><summary>Cu forțare (${forced.length}) — doar dacă accepți</summary>${forced.map((o, i) => row(o, i + ok.length)).join('')}</details>` : ''}`;
+  }
+  return `<section class="card" id="swap"><div class="card-head"><h2>Cu cine poți face schimb</h2>${list.length ? `<span class="tag">${list.filter(x => !x.issues.length).length} fără forțare</span>` : ''}</div>${body}</section>`;
+}
+actions['swap-ask'] = el => {
+  const k = el.dataset.k; const forced = !!el.dataset.forced;
+  S.swaps.unshift({ id: newId(), date: k, with: el.dataset.name, mine: S.shifts[k] || null, theirs: el.dataset.theirs, note: forced ? 'Forțare acceptată' : 'Fără forțare', forced, status: 'asteptare', c: Date.now() });
+  audit(`Schimb cerut ${k} cu ${el.dataset.name}${forced ? ' (forțare acceptată)' : ''}`); save(); haptic(12);
+  toast(forced ? 'Ai acceptat forțarea — cererea e salvată' : 'Cerere de schimb salvată'); nav.refresh(0, true);
+};
 
 /* ── add / edit shift (sheet) ── */
 export function shiftSheet(k0) {

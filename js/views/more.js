@@ -34,10 +34,10 @@ export function viewTeam() {
   } else {
     const st = { asteptare: ['În așteptare', 'warn'], aprobat: ['Aprobat', 'ok'], respins: ['Respins', 'bad'] };
     body = (S.swaps.length ? `<div class="list">${S.swaps.map((s, i) => `<div class="req" style="--i:${i}"><div class="rq-top"><b>${esc(cap(longDate(s.date)))}</b><span class="pill ${st[s.status][1]}">${st[s.status][0]}</span></div>
-        <p>Cu <b>${esc(s.with)}</b>: tu ${esc(typeById(s.mine)?.name || '—')} ⇄ ${esc(typeById(s.theirs)?.name || '—')}</p>${s.note ? `<p class="muted small">${esc(s.note)}</p>` : ''}
+        <p>Cu <b>${esc(s.with)}</b>: tu ${esc(typeById(s.mine)?.name || '—')} ⇄ ${esc(typeById(s.theirs)?.name || '—')}</p>${s.note ? `<p class="small ${s.forced ? 'warn-t' : 'muted'}">${esc(s.note)}</p>` : ''}
         ${s.status === 'asteptare' ? `<div class="btn-row"><button class="btn ghost sm" data-act="swap-set" data-id="${s.id}" data-v="respins">${ic('x')} Respins</button><button class="btn primary sm" data-act="swap-set" data-id="${s.id}" data-v="aprobat">${ic('check')} Aprobat</button></div>` : ''}</div>`).join('')}</div>`
       : empty('swap', 'Niciun schimb de tură', 'Notează aici schimburile cerute colegilor. Când e aprobat, îl aplic automat în calendar.'));
-    body += `<p class="muted small">Schimburile se țin pe telefonul tău: aprobarea o marchezi tu după ce o primești de la șef.</p><button class="btn primary wide" data-act="new-swap">${ic('swap')} Solicită schimb de tură</button>`;
+    body += `<p class="muted small">Schimburile se țin pe telefonul tău: aprobarea o marchezi tu după ce o primești de la șef.</p><button class="btn primary wide" data-act="find-swap">${ic('search')} Găsește cu cine poți schimba</button><button class="btn ghost wide" data-act="new-swap">${ic('swap')} Solicită manual</button>`;
   }
   return `${pageHead('Echipa mea')}${seg}${body}`;
 }
@@ -52,9 +52,10 @@ actions['new-swap'] = () => {
     { f: 'note', l: 'Mențiuni (opțional)' },
   ], {}, v => { S.swaps.unshift({ id: newId(), date: v.date, with: v.with.trim(), mine: S.shifts[v.date] || null, theirs: v.theirs, note: v.note, status: 'asteptare', c: Date.now() }); audit(`Schimb solicitat ${v.date} cu ${v.with}`); save(); ui.teamTab = 'schimburi'; nav.refresh(0, true); return 'Cerere de schimb salvată'; });
 };
+actions['find-swap'] = () => formSheet('Ce zi vrei să schimbi?', [{ f: 'date', l: 'Ziua', type: 'date', req: true, val: addDays(todayKey(), 1) }], { check: v => (v.date < todayKey() ? 'Alege o zi de azi încolo.' : '') }, v => { setTimeout(() => { nav.go(`tura/${v.date}`); setTimeout(() => document.getElementById('swap')?.scrollIntoView({ behavior: 'smooth' }), 650); }, 450); return 'Caut colegii'; });
 actions['swap-set'] = el => {
   const s = S.swaps.find(x => x.id === el.dataset.id); if (!s) return; s.status = el.dataset.v;
-  if (s.status === 'aprobat') { setShift(s.date, s.theirs, 'Schimb de tură aprobat'); setDay(s.date, { swapWith: s.with }); }
+  if (s.status === 'aprobat') { setShift(s.date, s.theirs, 'Schimb de tură aprobat'); setDay(s.date, { swapWith: s.with }); if (S.roster?.[s.with]) { if (s.mine) S.roster[s.with][s.date] = s.mine; else delete S.roster[s.with][s.date]; } }
   audit(`Schimb ${s.date} ${s.status}`); save(); toast(s.status === 'aprobat' ? 'Aprobat — calendarul e actualizat' : 'Marcat respins'); nav.refresh(0, true);
 };
 
