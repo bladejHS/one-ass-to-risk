@@ -1,16 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs>
-<linearGradient id="mk1s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DCE8FF"/><stop offset=".55" stop-color="#7FAEFF"/><stop offset="1" stop-color="#2D63F0"/></linearGradient>
-<linearGradient id="mk1d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D6E5FF"/><stop offset="1" stop-color="#4D8BFF"/></linearGradient>
-<radialGradient id="mk1f" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#10275A"/><stop offset="1" stop-color="#050D22"/></radialGradient>
-<mask id="mk1m"><rect width="120" height="120" fill="#fff"/><circle cx="72.5" cy="53.5" r="7.4" fill="#000"/></mask>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120"><defs>
+<clipPath id="mk1c"><path d="M10 8H90V68Q90 92 50 113Q10 92 10 68Z"/></clipPath>
+<linearGradient id="mk1b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3D7BFF"/><stop offset="1" stop-color="#1546D8"/></linearGradient>
 </defs>
-<path class="m-shield" d="M60 9 L98 21 V55 C98 82 82 100 60 111 C38 100 22 82 22 55 V21 Z" fill="url(#mk1f)" stroke="url(#mk1s)" stroke-width="2.4" stroke-linejoin="round"/>
-<path class="m-inner" d="M60 17 L91 27 V55 C91 77 78 92 60 102 C42 92 29 77 29 55 V27 Z" fill="none" stroke="#7FAEFF" stroke-opacity=".22" stroke-width=".8"/>
-<g class="m-dial">
-<circle cx="60" cy="58" r="20" fill="#081638" stroke="url(#mk1s)" stroke-width="1.1"/>
-<path class="m-sun" d="M60 38 A20 20 0 0 0 60 78 Z" fill="url(#mk1d)"/>
-<circle class="m-moon" cx="68.5" cy="57" r="8" fill="#DCE8FF" mask="url(#mk1m)"/>
-<path class="m-star" d="M73 68.5 l.9 2 2 .9 -2 .9 -.9 2 -.9 -2 -2 -.9 2 -.9z" fill="#DCE8FF"/>
-</g>
-<g stroke="#9CC4FF" stroke-width="1.6" stroke-linecap="round"><line class="m-ray" style="--r:0" x1="41.6" y1="73.4" x2="37.8" y2="76.6"/><line class="m-ray" style="--r:1" x1="37.2" y1="65.4" x2="32.4" y2="67.0"/><line class="m-ray" style="--r:2" x1="36.0" y1="58.0" x2="29.0" y2="58.0"/><line class="m-ray" style="--r:3" x1="37.2" y1="50.6" x2="32.4" y2="49.0"/><line class="m-ray" style="--r:4" x1="41.6" y1="42.6" x2="37.8" y2="39.4"/></g>
+<path class="m-shield" d="M10 8H90V68Q90 92 50 113Q10 92 10 68Z" fill="#05070C" stroke="#F2F5FB" stroke-width="5" stroke-linejoin="round"/>
+<g clip-path="url(#mk1c)"><g class="m-line"><path d="M104 -6L-4 118" stroke="#05070C" stroke-width="19"/><path d="M104 -6L-4 118" stroke="#F2F5FB" stroke-width="13"/><path d="M104 -6L-4 118" stroke="url(#mk1b)" stroke-width="9"/></g></g>
+<text class="m-one" x="37" y="86" font-family="'Libre Baskerville','Times New Roman',Times,serif" font-weight="700" font-size="80" fill="#F2F5FB" text-anchor="middle">1</text>
+<text class="m-star" x="66" y="46" font-family="'Libre Baskerville','Times New Roman',Times,serif" font-weight="700" font-size="36" fill="#F2F5FB" text-anchor="middle">*</text>
 </svg>

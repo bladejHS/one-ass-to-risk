@@ -1,10 +1,10 @@
 import { S, save, replaceState, typeById, durationH, newId, nextColor, PALETTE } from './store.js';
 import { MONTHS, DOW, DOW_SHORT, DOW_MON, key, keyOf, parseKey, daysIn, addDays, monIndex, todayKey, shiftMonth, longDate } from './dates.js';
 import { parseText, parseRows, resolveToken, detectMonth, rotation, fold, matchNames } from './parse.js';
-import { photoToRows } from './ocr.js';
+import { photoToTable, cropURL } from './ocr.js';
 import { splitHours, holidayName } from './hours.js';
 import { buildICS } from './ics.js';
-import { mark, ic } from './icons.js';
+import { mark, ic, banner, flag } from './icons.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -70,12 +70,14 @@ function dur(ms) {
   return `${mm} min`;
 }
 function monthStats(y, m) {
-  const per = {}; let work = 0, swaps = 0;
+  const per = {}; let work = 0, swaps = 0, extra = 0, forced = 0;
   const h = { total: 0, night: 0, weekend: 0, holiday: 0 };
   const hol = [];
   for (let d = 1; d <= daysIn(y, m); d++) {
     const k = key(y, m, d); const t = typeById(S.shifts[k]);
     if (isSwapped(k)) swaps++;
+    extra += +(dayInfo(k).extra || 0);
+    if (isForced(k)) forced++;
     if (!t) continue;
     per[t.id] = (per[t.id] || 0) + 1;
     if (t.work) {
@@ -85,7 +87,21 @@ function monthStats(y, m) {
       if (sp.holiday) hol.push(k);
     }
   }
-  return { per, hours: h.total, h, work, swaps, hol };
+  return { per, hours: h.total + extra, planned: h.total, h, work, swaps, hol, extra, forced };
+}
+/** Hours of rest between yesterday's shift and today's (null if one of them isn't a timed work shift). */
+function restBefore(k) {
+  const t = typeById(S.shifts[k]); const sp = spanOf(k, t);
+  if (!sp || !t.work) return null;
+  const kp = addDays(k, -1); const tp = typeById(S.shifts[kp]); const pp = spanOf(kp, tp);
+  if (!pp || !tp.work) return null;
+  return (sp.s - pp.e) / 36e5;
+}
+/** Forțare: you start again less than 12 h after the previous shift ended (S2 → S1, S3 → S2 …). */
+const isForced = k => { const r = restBefore(k); return r != null && r < 12; };
+function forcedNote(k) {
+  const r = restBefore(k); const tp = typeById(S.shifts[addDays(k, -1)]); const t = typeById(S.shifts[k]);
+  return `${tp.name} → ${t.name}: doar ${fmtH(Math.max(0, r))} h pauză`;
 }
 const timeLabel = t => (t && t.start && t.end ? `${t.start} – ${t.end}` : '');
 
@@ -94,8 +110,8 @@ function shell() {
   document.body.insertAdjacentHTML('afterbegin', `
   <div class="sky" aria-hidden="true"></div>
   <header class="top">
-    <div class="brand">${mark('m-sm')}<div class="word"><b>ONE</b> <i>ASS</i> <b>TO RISK</b></div></div>
-    <button class="icon-btn" data-act="settings" aria-label="Setări">${ic('gear')}</button>
+    <div class="brand">${banner('b-sm')}</div>
+    <div class="top-r">${flag('f-patch')}<button class="icon-btn" data-act="settings" aria-label="Setări">${ic('gear')}</button></div>
   </header>
   <main id="view"></main>
   <nav class="tabs" role="tablist">
@@ -149,7 +165,7 @@ function viewAzi() {
     hero = `<section class="hero empty">
       <div class="eyebrow">Bine ai venit</div>
       <h1 class="h-title">Încarcă planificarea</h1>
-      <p class="muted">Excel, CSV, text copiat sau o rotație. Aplicația face singură calendarul cu fiecare zi, dată și tură.</p>
+      <p class="muted">Fă o poză planificării. Îți găsesc rândul, fac calendarul cu fiecare zi și tură și îi trec automat pe colegii din aceeași tură.</p>
       <button class="btn primary" data-tab-go="imp">${ic('up')} Încarcă luna</button>
     </section>`;
   } else if (st.on) {
@@ -212,6 +228,7 @@ function hoursCard(y, m, d = 0) {
       <div><b data-count="${ms.hours}" data-dec="1">0</b><span>ore de serviciu · ${ms.work} ${ms.work === 1 ? 'tură' : 'ture'}</span></div>
       ${prev.hours ? `<em class="${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff > 0 ? '+' : ''}${fmtH(diff)} h<small>față de ${MONTHS[pm.m]}</small></em>` : ''}
     </div>
+    ${ms.extra || ms.forced ? `<div class="h-extra">${ms.extra ? `<span class="ot-chip">${ic('clock')} ${fmtH(ms.extra)} h suplimentare</span>` : ''}${ms.forced ? `<span class="force-chip big">${ms.forced} ${ms.forced === 1 ? 'forțare' : 'forțări'}</span>` : ''}</div>` : ''}
     <div class="h-grid">${kinds.map(([f, i, l, sub, c]) => `<div class="h-tile" style="--c:${c}">
       <div class="ht-top">${ic(i)}<span>${l}</span></div>
       <b><span data-count="${ms.h[f]}" data-dec="1">0</span><small> h</small></b>
@@ -231,7 +248,7 @@ function heroCard({ t, eyebrow, sub, ring, big, bigLabel, key: k, info, title })
     <div class="hero-glow"></div>
     <div class="hero-row">
       <div class="hero-main">
-        <div class="eyebrow">${esc(eyebrow)}${isSwapped(k) ? ' <span class="swap-chip">⇄ schimb</span>' : ''}</div>
+        <div class="eyebrow">${esc(eyebrow)}${isSwapped(k) ? ' <span class="swap-chip">⇄ schimb</span>' : ''}${isForced(k) ? ' <span class="force-chip">Forțare</span>' : ''}</div>
         <h1 class="h-title">${esc(title || (t ? t.name : ''))}</h1>
         <div class="h-sub">${esc(sub)}</div>
       </div>
@@ -242,7 +259,8 @@ function heroCard({ t, eyebrow, sub, ring, big, bigLabel, key: k, info, title })
       </div>
     </div>
     <div class="hero-count"><div class="big">${big}</div><div class="muted small">${bigLabel}</div></div>
-    <div class="hero-patrol">${ic('moon')}<span>${partners.length ? `În patrulă cu <b>${partners.map(esc).join(', ')}</b>` : 'Adaugă cu cine ești în patrulă'}</span>${ic('right')}</div>
+    <div class="hero-patrol">${ic('users')}<span>${partners.length ? `În patrulă cu <b>${partners.map(esc).join(', ')}</b>` : 'Adaugă cu cine ești în patrulă'}</span>${ic('right')}</div>
+    ${t && t.work ? `<div class="hero-ot"><button class="ot-btn" data-act="ot-quick" data-k="${k}">${ic('clock')}<span>Am stat peste program</span>${info.extra ? `<b>+${fmtH(info.extra)} h</b>` : ''}</button></div>` : ''}
   </section>`;
 }
 
@@ -311,12 +329,13 @@ function viewCal() {
     cells.push(`<button class="cell ${k === tk ? 'is-today' : ''} ${t ? 'has' : ''} ${dow === 0 || dow === 6 ? 'we' : ''} ${hn ? 'hol' : ''}" ${hn ? `title="${esc(hn)}"` : ''} data-day="${k}" style="--c:${t ? t.color : 'transparent'};--i:${lead + d}">
       <span class="c-num">${d}</span>
       ${t ? `<span class="c-code">${esc(t.code)}</span>` : '<span class="c-code ghost">·</span>'}
-      <span class="c-marks">${tasks ? '<i class="mk-task"></i>' : ''}${info.partners?.length ? '<i class="mk-pat"></i>' : ''}${isSwapped(k) ? '<i class="mk-swap">⇄</i>' : ''}${S.notes[k]?.length ? '<i class="mk-note"></i>' : ''}</span>
+      <span class="c-marks">${tasks ? '<i class="mk-task"></i>' : ''}${info.partners?.length ? '<i class="mk-pat"></i>' : ''}${isSwapped(k) ? '<i class="mk-swap">⇄</i>' : ''}${S.notes[k]?.length ? '<i class="mk-note"></i>' : ''}${dayInfo(k).extra ? '<i class="mk-ot"></i>' : ''}</span>${isForced(k) ? '<span class="c-force" title="Forțare">F</span>' : ''}
     </button>`);
   }
   const ms = monthStats(y, m);
   const legend = S.types.map(t => `<button class="lg ${ui.paint === t.id ? 'on' : ''}" data-paint="${t.id}" style="--c:${t.color}"><i></i>${esc(t.code)}<span>${esc(t.name)}</span>${ms.per[t.id] ? `<em>${ms.per[t.id]}</em>` : ''}</button>`).join('');
-  return `${monthNav(y, m)}
+  return `<h1 class="plan-title">Planificare pe luna ${MONTHS[m].toUpperCase()} ${y}</h1>
+  ${monthNav(y, m)}
   <div class="cal-sum"><span><b>${fmtH(ms.hours)}</b> ore</span><span><b>${fmtH(ms.h.night)}</b> noapte</span><span><b>${fmtH(ms.h.weekend)}</b> weekend</span>${ms.h.holiday ? `<span><b>${fmtH(ms.h.holiday)}</b> sărbători</span>` : ''}</div>
   <div class="cal" id="cal">
     <div class="dow">${DOW_MON.map(d => `<span>${d}</span>`).join('')}</div>
@@ -326,7 +345,7 @@ function viewCal() {
     <div class="block-head"><h2>${ui.paint != null ? 'Pictează ture' : 'Legendă'}</h2>
       <button class="chip-btn ${ui.paint != null ? 'on' : ''}" data-act="paint">${ic('brush')} ${ui.paint != null ? 'Gata' : 'Editare rapidă'}</button></div>
     ${ui.paint != null ? '<p class="muted small">Alege tipul de tură și atinge zilele din calendar. „Șterge” golește ziua.</p>' : ''}
-    <div class="cal-key"><span><i class="mk-task"></i>task</span><span><i class="mk-pat"></i>coleg</span><span><i class="mk-note"></i>notiță</span><span><i class="mk-hol"></i>sărbătoare</span><span class="sw">⇄ schimb</span></div>
+    <div class="cal-key"><span><i class="mk-task"></i>task</span><span><i class="mk-pat"></i>coleg</span><span><i class="mk-note"></i>notiță</span><span><i class="mk-hol"></i>sărbătoare</span><span><i class="mk-ot"></i>ore supl.</span><span class="fk">F forțare</span><span class="sw">⇄ schimb</span></div>
     <div class="legend ${ui.paint != null ? 'painting' : ''}">${legend}${ui.paint != null ? `<button class="lg ${ui.paint === '' ? 'on' : ''}" data-paint="" style="--c:#33405c"><i></i>×<span>Șterge</span></button>` : ''}</div>
   </section>`;
 }
@@ -348,6 +367,7 @@ function viewList() {
         <div class="r-title">${t ? esc(t.name) : '<span class="muted">Neplanificat</span>'}${isSwapped(k) ? ' <span class="swap-chip">⇄ schimb</span>' : ''}</div>
         <div class="r-sub">${[timeLabel(t), t && t.work && t.start ? fmtH(durationH(t)) + ' h' : '', info.partners?.length ? 'cu ' + info.partners.map(esc).join(', ') : ''].filter(Boolean).join(' · ') || '&nbsp;'}</div>
         ${holidayName(k) ? `<div class="r-hol">★ ${esc(holidayName(k))}</div>` : ''}
+        ${isForced(k) || info.extra ? `<div class="r-flags">${isForced(k) ? `<span class="force-chip">Forțare · ${fmtH(restBefore(k))} h pauză</span>` : ''}${info.extra ? `<span class="ot-chip">+${fmtH(info.extra)} h suplimentare</span>` : ''}</div>` : ''}
         ${S.notes[k]?.length ? `<div class="r-note">${ic('note')}<span>${esc(S.notes[k][0].text.slice(0, 80))}</span>${S.notes[k].length > 1 ? ` <em>+${S.notes[k].length - 1}</em>` : ''}</div>` : ''}
         ${tasks.length ? `<div class="r-tasks">${tasks.slice(0, 2).map(x => `<span class="${x.done ? 'done' : ''}">${esc(x.text)}</span>`).join('')}${tasks.length > 2 ? `<span>+${tasks.length - 2}</span>` : ''}</div>` : ''}
       </div>
@@ -435,6 +455,15 @@ function openDay(k) {
         <button class="link" data-act="restore">Revino la tura din planificare</button>
       </div>` : ''}
 
+      ${isForced(k) ? `<div class="force-box"><span class="force-chip">Forțare</span><span>${esc(forcedNote(k))}</span></div>` : ''}
+      ${t && t.work ? `<div class="sec-label">Ore suplimentare</div>
+      <div class="ot-row">
+        <button class="ot-step" data-act="ot" data-d="-0.5" aria-label="Minus o jumătate de oră">−</button>
+        <div class="ot-val"><b>${fmtH(info.extra || 0)}</b><span>ore în plus</span></div>
+        <button class="ot-step" data-act="ot" data-d="0.5" aria-label="Plus o jumătate de oră">+</button>
+        <div class="ot-quick">${[1, 2, 4].map(n => `<button data-act="ot" data-d="${n}">+${n} h</button>`).join('')}</div>
+      </div>` : ''}
+
       <div class="sec-label">În patrulă cu</div>
       <div class="partners">
         ${partners.map((p, i) => `<span class="pchip">${esc(p)}<button data-act="p-del" data-i="${i}" aria-label="Scoate">${ic('x')}</button></span>`).join('')}
@@ -458,6 +487,7 @@ function openDay(k) {
       const a = e.target.closest('[data-act]'); if (!a) return;
       const info = dayInfo(k); const partners = [...(info.partners || [])];
       if (a.dataset.act === 'note-del') { delNote(k, a.dataset.id); repaint(); refreshBehind(); return; }
+      if (a.dataset.act === 'ot') { const v = Math.max(0, Math.round(((dayInfo(k).extra || 0) + +a.dataset.d) * 2) / 2); setDay(k, { extra: v || null }); save(); repaint(); refreshBehind(); haptic(); return; }
       if (a.dataset.act === 'restore') { setShift(k, info.orig ?? null); setDay(k, { orig: null, swapWith: null }); save(); repaint(); refreshBehind(); }
       if (a.dataset.act === 'p-del') { partners.splice(+a.dataset.i, 1); setDay(k, { partners }); save(); repaint(); refreshBehind(); }
       if (a.dataset.act === 'p-quick') { partners.push(a.dataset.p); setDay(k, { partners }); save(); repaint(); refreshBehind(); }
@@ -529,18 +559,16 @@ function defaultImpMonth() {
 function imp() {
   if (!ui.imp) {
     const { y, m } = defaultImpMonth();
-    ui.imp = { tab: 'photo', y, m, src: null, srcName: '', thumb: '', text: '', res: null, me: -1, mate: -1, qMe: S.prefName || '', qMate: S.mateName || '', map: {}, over: {}, busy: null, rot: { pat: [], start: key(y, m, 1), months: 1 } };
+    ui.imp = { tab: 'photo', y, m, src: null, srcName: '', thumb: '', text: '', res: null, me: -1, qMe: S.prefName || '', geo: null, map: {}, over: {}, busy: null, rot: { pat: [], start: key(y, m, 1), months: 1 } };
   }
   return ui.imp;
 }
 const labelsOf = I => (I.res ? I.res.candidates.map(c => c.label) : []);
 function pickNames() {
   const I = imp(); const L = labelsOf(I);
-  if (L.length <= 1) { I.me = L.length ? 0 : -1; I.mate = -1; return; }
+  if (L.length <= 1) { I.me = L.length ? 0 : -1; return; }
   const me = I.qMe ? matchNames(L, I.qMe) : [];
   I.me = me.length ? me[0] : -1;
-  const mate = I.qMate ? matchNames(L, I.qMate).filter(i => i !== I.me) : [];
-  I.mate = mate.length ? mate[0] : -1;
 }
 function reparse() {
   const I = imp(); const ctx = { year: I.y, month: I.m };
@@ -565,7 +593,7 @@ function viewImp() {
       <input type="file" id="photo-in" accept="image/*">
       ${I.thumb ? `<img class="thumb" src="${I.thumb}" alt="">` : `<span class="drop-ic">${ic('camera')}</span>`}
       <b>${I.thumb ? 'Altă poză' : 'Fă o poză sau alege din galerie'}</b>
-      <span class="muted small">Poza cu planificarea, cât mai dreaptă și clară, cu rândul cu zilele 1…31 vizibil. Apoi scrii numele tău și al colegului.</span>
+      <span class="muted small">Poza cu toată planificarea (merge și întoarsă). Citesc tabelul celulă cu celulă, găsesc rândul tău și colegii care sunt în aceeași tură cu tine.</span>
     </label>
     ${I.busy ? `<div class="progress"><div class="pg-top"><span>${esc(I.busy.label)}</span><b>${Math.round(I.busy.p * 100)}%</b></div><div class="pg-bar"><i style="width:${Math.round(I.busy.p * 100)}%"></i></div></div>` : ''}`;
   } else if (I.tab === 'file') {
@@ -603,9 +631,8 @@ function viewImp() {
 
 function nameDyn(I, which) {
   const L = labelsOf(I);
-  const q = which === 'me' ? I.qMe : I.qMate;
-  const sel = which === 'me' ? I.me : I.mate;
-  const hits = q ? matchNames(L, q).filter(i => which === 'me' || i !== I.me) : [];
+  const q = I.qMe, sel = I.me;
+  const hits = q ? matchNames(L, q) : [];
   const exact = sel >= 0 && fold(L[sel]).toLowerCase() === fold(q).toLowerCase();
   const show = q && !exact ? hits.slice(0, 6) : [];
   return `<div class="nb-found">${sel >= 0 ? `<span class="muted small">Rândul găsit:</span> <b>${esc(L[sel])}</b>` : q ? '<span class="warn-t small">Nu găsesc numele în planificare</span>' : ''}</div>
@@ -613,8 +640,7 @@ function nameDyn(I, which) {
     ${q && !hits.length && sel < 0 ? `<div class="nb-all"><span class="muted small">Alege rândul tău din ce am citit:</span>${L.map((l, i) => `<button data-pick-name="${which}" data-i="${i}"><b>${esc(l)}</b><span>${I.res.candidates[i].entries.slice(0, 8).map(e => esc(e.raw)).join(' ')}</span></button>`).join('')}</div>` : ''}`;
 }
 function nameBox(I, which) {
-  const q = which === 'me' ? I.qMe : I.qMate;
-  const sel = which === 'me' ? I.me : I.mate;
+  const q = I.qMe, sel = I.me;
   return `<div class="namebox" data-nb="${which}">
     <label class="nb-label">${which === 'me' ? 'Numele tău' : 'Coleg de patrulă <span class="muted">(opțional)</span>'}</label>
     <div class="nb-input ${sel >= 0 ? 'ok' : q ? 'bad' : ''}">${ic(which === 'me' ? 'user' : 'users')}
@@ -625,9 +651,9 @@ function nameBox(I, which) {
 }
 function updateNames() {
   const I = imp();
-  for (const w of ['me', 'mate']) {
+  for (const w of ['me']) {
     const box = $(`[data-nb="${w}"]`); if (!box) continue;
-    const q = w === 'me' ? I.qMe : I.qMate, sel = w === 'me' ? I.me : I.mate;
+    const q = I.qMe, sel = I.me;
     $('.nb-input', box).className = `nb-input ${sel >= 0 ? 'ok' : q ? 'bad' : ''}`;
     $('.nb-dyn', box).innerHTML = nameDyn(I, w);
   }
@@ -635,10 +661,10 @@ function updateNames() {
 }
 
 function resolveEntries(c) {
-  return c.entries.map(e => ({ ...e, r: resolveToken(e.raw, S.types, S.aliases) }));
+  return c.entries.map(e => ({ ...e, r: e.raw === '?' ? { unread: true, raw: '?' } : resolveToken(e.raw, S.types, S.aliases) }));
 }
 function idOfResolved(I, r) {
-  if (!r) return null;
+  if (!r || r.unread) return null;
   if (!r.unknown) return r.id;
   const mv = I.map[r.raw] ?? 'new';
   return mv === 'skip' ? null : mv === 'new' ? `new:${r.raw}` : mv;
@@ -647,17 +673,25 @@ function finalId(I, e) {
   if (e.key in I.over) return I.over[e.key] || null;
   return idOfResolved(I, e.r);
 }
-function togetherDays(I) {
-  if (I.mate < 0 || I.me < 0) return [];
-  const R = I.res;
-  const mate = Object.fromEntries(resolveEntries(R.candidates[I.mate]).map(e => [e.key, e]));
-  return resolveEntries(R.candidates[I.me]).filter(e => {
-    const a = finalId(I, e); const o = mate[e.key];
-    if (!a || !o) return false;
-    const t = typeById(a);
-    return a === idOfResolved(I, o.r) && (!t || (t.work && t.start));
-  }).map(e => e.key);
+const NOT_PERSON = /SCHIMB|LIBER|TOTAL|NUMELE|PRENUMELE|^\s*(CO|CM|COS|L)\s*$|^Rândul/i;
+const isPerson = label => !NOT_PERSON.test(label) && (fold(label).match(/[a-z]{3,}/gi) || []).length >= 2;
+/** Everyone else in the table who has the same work shift as me, per day → { key: [names] } */
+function crewByDay(I) {
+  const out = {};
+  if (I.me < 0) return out;
+  const R = I.res; if (!R || R.candidates.length < 2) return out;
+  const mine = resolveEntries(R.candidates[I.me]);
+  const others = R.candidates.map((c, i) => ({ c, i })).filter(({ c, i }) => i !== I.me && isPerson(c.label))
+    .map(({ c }) => ({ name: prettyName(c.label), by: Object.fromEntries(resolveEntries(c).map(e => [e.key, e])) }));
+  for (const e of mine) {
+    const a = finalId(I, e); const t = typeById(a);
+    if (!a || (t && !(t.work && t.start))) continue;
+    const names = others.filter(o => o.by[e.key] && idOfResolved(I, o.by[e.key].r) === a).map(o => o.name);
+    if (names.length) out[e.key] = names;
+  }
+  return out;
 }
+const titleCase = s => s.toLowerCase().replace(/(^|[\s-])([a-zăâîșț])/g, (m, p, c) => p + c.toUpperCase());
 
 function previewHTML() {
   const I = imp(); const R = I.res;
@@ -666,7 +700,7 @@ function previewHTML() {
   const multi = R.candidates.length > 1;
   const names = multi ? `<section class="block names">
       <div class="block-head"><h2>Cine ești în tabel?</h2><span class="tag">${R.candidates.length} rânduri</span></div>
-      ${nameBox(I, 'me')}${nameBox(I, 'mate')}
+      ${nameBox(I, 'me')}
     </section>` : '';
   return `${names}<div id="pv-body">${previewBody()}</div>`;
 }
@@ -676,7 +710,8 @@ function previewBody() {
   const c = R.candidates[I.me];
   const resolved = resolveEntries(c);
   const unknown = [...new Map(resolved.filter(e => e.r && e.r.unknown && !(e.key in I.over)).map(e => [e.r.raw, e.r])).values()];
-  const together = new Set(togetherDays(I));
+  const crew = crewByDay(I);
+  const together = new Set(Object.keys(crew));
   const mapRows = unknown.map(u => {
     const v = I.map[u.raw] ?? 'new';
     return `<div class="map-row"><span class="raw">${esc(u.raw)}</span>${ic('right')}
@@ -694,7 +729,8 @@ function previewBody() {
       const k = key(y, m - 1, d); const e = map[k] || { key: k, r: null };
       const id = finalId(I, e);
       const t = id && id.startsWith('new:') ? { color: '#FFB65C', code: id.slice(4, 8) } : typeById(id);
-      cells += `<button data-pv="${k}" class="${k in I.over ? 'edited' : ''} ${together.has(k) ? 'mate' : ''}" style="--c:${t ? t.color : 'transparent'}"><em>${d}</em>${t ? esc(String(t.code).slice(0, 4)) : ''}</button>`;
+      const unread = !(k in I.over) && e.r && e.r.unread;
+      cells += `<button data-pv="${k}" class="${k in I.over ? 'edited' : ''} ${together.has(k) ? 'mate' : ''} ${unread ? 'unread' : ''}" style="--c:${t ? t.color : 'transparent'}"><em>${d}</em>${t ? esc(String(t.code).slice(0, 4)) : unread ? '?' : ''}</button>`;
     }
     return `<div class="pv"><div class="pv-title">${MONTHS[m - 1]} ${y}</div><div class="pv-dow">${DOW_MON.map(d => `<b>${d}</b>`).join('')}</div><div class="pv-grid">${cells}</div></div>`;
   }).join('');
@@ -704,34 +740,65 @@ function previewBody() {
   return `<section class="block">
     <div class="block-head"><h2>Turele tale</h2><span class="tag">${cnt} zile</span></div>
     ${grids}
-    <p class="muted small">Atinge o zi ca s-o corectezi${I.thumb ? ' — citirea din poză poate greși, verifică-le' : ''}.${together.size ? ` <span class="mate-t">● ${together.size} ture împreună cu ${esc(prettyName(R.candidates[I.mate].label))}</span> — îl trec automat coleg de patrulă.` : ''}</p>
+    ${(() => { const u = resolved.filter(e => e.r && e.r.unread && !(e.key in I.over)).length; return u ? `<div class="unread-box">${u} ${u === 1 ? 'zi nu a putut fi citită' : 'zile nu au putut fi citite'} (marcate cu ?). Atinge-le și alege tura — îți arăt celula din poză.</div>` : ''; })()}
+    <p class="muted small">Atinge o zi ca s-o corectezi${I.geo ? ' — îți arăt și celula din poză' : ''}.</p>
+    ${I.geo ? photoStrip(I, c) : ''}
+    ${crewSummary(crew)}
     ${unknown.length ? `<div class="sec-label">Coduri noi găsite</div><p class="muted small">Spune-mi ce înseamnă — țin minte pentru lunile următoare.</p><div class="maps">${mapRows}</div>` : ''}
     <button class="btn primary wide" data-act="imp-apply">${ic('check')} Aplică planificarea</button>
     <p class="muted small center">Se înlocuiește doar luna asta. Lunile trecute, task-urile, colegii și notițele rămân.</p>
   </section>`;
 }
+function geoRow(I, c) {
+  if (!I.geo || !I.src?.rows) return -1;
+  const i = I.src.rows.findIndex((r, j) => j > 0 && fold(r[0]) && fold(r[0]) === fold(c.label));
+  return i > 0 ? i - 1 : -1;
+}
+function cellBox(I, k) {
+  const R = I.res; const c = R?.candidates[I.me]; if (!c) return null;
+  const r = geoRow(I, c); if (r < 0) return null;
+  const d = +k.slice(8); const col = I.geo.dayCols[d - 1];
+  return col == null ? null : I.geo.boxes[r][col];
+}
+function photoStrip(I, c) {
+  const r = geoRow(I, c); if (r < 0) return '';
+  const g = I.geo, row = g.boxes[r];
+  const n = Math.min(g.dayCols.length, daysIn(I.y, I.m));
+  const b0 = row[g.dayCols[0]], b1 = row[g.dayCols[n - 1]];
+  const url = cropURL(g, b0.x0 - 2, Math.min(b0.y0, b1.y0) - 3, b1.x1 + 2, Math.max(b0.y1, b1.y1) + 3, 1.4);
+  return `<div class="strip-photo"><div class="sec-label">Rândul tău din poză — compară</div>
+    <div class="sp-scroll"><div class="sp-nums">${Array.from({ length: n }, (_, i) => `<span style="left:${((row[g.dayCols[i]].x0 + row[g.dayCols[i]].x1) / 2 - b0.x0 + 2) * 1.4}px">${i + 1}</span>`).join('')}</div><img src="${url}" alt="Rândul tău din poză"></div></div>`;
+}
+function crewSummary(crew) {
+  const keys = Object.keys(crew); if (!keys.length) return '';
+  const count = new Map(); for (const k of keys) for (const n of crew[k]) count.set(n, (count.get(n) || 0) + 1);
+  const top = [...count.entries()].sort((a, b) => b[1] - a[1]);
+  return `<div class="crew"><div class="sec-label">Colegi în aceeași tură — îi adaug automat la „În patrulă cu”</div>
+    <div class="crew-list">${top.map(([n, c]) => `<span class="crew-chip"><b>${esc(titleCase(n))}</b><em>${c} ${c === 1 ? 'tură' : 'ture'}</em></span>`).join('')}</div></div>`;
+}
 function refreshPreview() { const b = $('#pv-body'); if (b) b.innerHTML = previewBody(); else { const p = $('#preview'); if (p) p.innerHTML = previewHTML(); } }
 
 function pvPick(k) {
   const I = imp();
+  const bx = cellBox(I, k);
+  const crop = bx ? cropURL(I.geo, bx.x0 - (bx.x1 - bx.x0) * 0.6, bx.y0 - (bx.y1 - bx.y0) * 0.3, bx.x1 + (bx.x1 - bx.x0) * 0.6, bx.y1 + (bx.y1 - bx.y0) * 0.3, 3) : '';
   openSheet(() => `<div class="sheet-head"><div><div class="eyebrow">Corectează</div><h3 class="date-serif">${esc(longDate(k))}</h3></div><button class="icon-btn" data-act="close">${ic('x')}</button></div>
-    <div class="sheet-body"><div class="type-pick">${S.types.map(x => `<button class="tp" data-pv-set="${x.id}" style="--c:${x.color}"><b>${esc(x.code)}</b><span>${esc(x.name)}</span></button>`).join('')}
+    <div class="sheet-body">${crop ? `<div class="cell-crop"><img src="${crop}" alt="Celula din poză"><span>Așa scrie în poză</span></div>` : ''}<div class="type-pick">${S.types.map(x => `<button class="tp" data-pv-set="${x.id}" style="--c:${x.color}"><b>${esc(x.code)}</b><span>${esc(x.name)}</span></button>`).join('')}
     <button class="tp" data-pv-set="" style="--c:#33405c"><b>—</b><span>Nimic</span></button></div></div>`,
   sheet => sheet.addEventListener('click', e => { const b = e.target.closest('[data-pv-set]'); if (!b) return; I.over[k] = b.dataset.pvSet; closeSheet(); refreshPreview(); }));
 }
 
 // "Ag. sef Beteringhe Felix-Andrei" → "Beteringhe Felix-Andrei"
 function prettyName(label) {
-  const t = String(label).split(/\s+/).filter(w => !/^(ag|agent|sef|pr|principal|insp|inspector|sinsp|subinsp|subinspector|comisar|cms|asist|ofiter|subof|sg|sgt|sergent|cap|cpl|frt|plt|maistru|m|mm|lt|slt|cpt|nr|crt|\d+)\.?$/i.test(fold(w)));
-  return t.join(' ') || label;
+  const t = String(label).split(/\s+/).filter(w => !/^(ag|ags|agent|asp|aspirant|sef|pr|principal|insp|inspector|sinsp|subinsp|subinspector|comisar|cms|asist|ofiter|subof|sg|sgt|sergent|cap|cpl|frt|plt|maistru|m|mm|lt|slt|cpt|nr|crt|\d+)\.?$/i.test(fold(w)));
+  return titleCase(t.join(' ') || label);
 }
 
 function applyImport() {
   const I = imp(); const R = I.res; if (!R || I.me < 0) return;
   const c = R.candidates[I.me];
   const resolved = resolveEntries(c);
-  const together = new Set(togetherDays(I));
-  const mateName = I.mate >= 0 ? prettyName(R.candidates[I.mate].label) : '';
+  const crew = crewByDay(I);
   const created = {};
   const keys = new Set([...resolved.map(e => e.key), ...Object.keys(I.over)]);
   const months = new Set([...keys].map(k => k.slice(0, 7)));
@@ -750,15 +817,16 @@ function applyImport() {
     if (!id) continue;
     S.shifts[k] = id; n++;
     if ('orig' in dayInfo(k)) setDay(k, { orig: null, swapWith: null });
-    if (mateName && together.has(k)) { const p = [...(dayInfo(k).partners || [])]; if (!p.includes(mateName)) { p.push(mateName); setDay(k, { partners: p }); } }
+    if (crew[k]) { const p = [...(dayInfo(k).partners || [])]; for (const nm of crew[k]) if (!p.includes(nm)) p.push(nm); setDay(k, { partners: p }); }
   }
-  if (R.candidates.length > 1) { S.prefName = I.qMe.trim() || c.label; S.mateName = I.mate >= 0 ? I.qMate.trim() : S.mateName; }
+  if (R.candidates.length > 1) S.prefName = I.qMe.trim() || c.label;
   save();
   const mk = [...months].sort()[0] || key(I.y, I.m, 1).slice(0, 7);
   const [y, m] = mk.split('-').map(Number);
   ui.cal = { y, m: m - 1 };
   ui.imp = null;
-  toast(`Gata — ${n} zile${together.size ? ` · ${together.size} cu ${mateName.split(' ')[0]}` : ''}`);
+  const nCrew = Object.keys(crew).length;
+  toast(`Gata — ${n} zile${nCrew ? ` · colegi în ${nCrew} ture` : ''}`);
   go('cal');
 }
 
@@ -802,7 +870,7 @@ function afterLoad(srcText) {
 }
 async function handleFile(file) {
   const I = imp();
-  I.srcName = file.name; I.thumb = '';
+  I.srcName = file.name; I.thumb = ''; I.geo = null;
   try {
     if (/\.(csv|txt|tsv)$/i.test(file.name)) {
       const text = await file.text();
@@ -834,15 +902,15 @@ async function handlePhoto(file) {
   render(0);
   let last = 0;
   try {
-    const rows = await photoToRows(file, (p, label) => {
+    const res = await photoToTable(file, (p, label) => {
       I.busy = { p, label };
       if (Date.now() - last < 120 && p < 1) return; last = Date.now();
       const bar = $('.pg-bar i'); const lab = $('.pg-top span'); const pct = $('.pg-top b');
       if (bar) { bar.style.width = `${Math.round(p * 100)}%`; lab.textContent = label; pct.textContent = `${Math.round(p * 100)}%`; }
     });
     I.busy = null;
-    I.src = { rows };
-    afterLoad(rows.slice(0, 3).flat().join(' '));
+    I.src = { rows: res.rows }; I.geo = res.geo;
+    afterLoad('');
   } catch (err) {
     I.busy = null; render(0);
     toast(err.message || 'Nu am putut citi poza');
@@ -933,6 +1001,8 @@ function bind() {
     const tg = e.target.closest('[data-tab-go]'); if (tg) { go(tg.dataset.tabGo); return; }
     if (e.target.closest('#sheet-root')) { if (e.target.closest('[data-act="close"]')) closeSheet(); return; }
 
+    const otq = e.target.closest('[data-act="ot-quick"]');
+    if (otq) { openDay(otq.dataset.k); setTimeout(() => $('.ot-row')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 420); return; }
     const day = e.target.closest('[data-day]');
     if (day) {
       if (ui.view === 'cal' && ui.paint != null && day.classList.contains('cell')) {
@@ -950,7 +1020,7 @@ function bind() {
     if (p) { if (ui.paint != null) { ui.paint = p.dataset.paint; render(0); } return; }
     const it = e.target.closest('[data-imp-tab]'); if (it) { imp().tab = it.dataset.impTab; render(0); return; }
     const pn = e.target.closest('[data-pick-name]');
-    if (pn) { const I = imp(); const w = pn.dataset.pickName; const i = +pn.dataset.i; const lab = I.res.candidates[i].label; if (w === 'me') { I.qMe = prettyName(lab); I.me = i; if (I.mate === i) I.mate = -1; } else { I.qMate = prettyName(lab); I.mate = i; } const inp = $(`[data-name="${w}"]`); if (inp) inp.value = w === 'me' ? I.qMe : I.qMate; updateNames(); haptic(); return; }
+    if (pn) { const I = imp(); const w = pn.dataset.pickName; const i = +pn.dataset.i; const lab = I.res.candidates[i].label; I.qMe = prettyName(lab); I.me = i; I.over = {}; const inp = $(`[data-name="${w}"]`); if (inp) inp.value = I.qMe; updateNames(); haptic(); return; }
     const pv = e.target.closest('[data-pv]'); if (pv) { pvPick(pv.dataset.pv); return; }
     const ra = e.target.closest('[data-rot-add]'); if (ra) { imp().rot.pat.push(ra.dataset.rotAdd); render(0); return; }
 
@@ -1012,7 +1082,7 @@ function bind() {
     const I = ui.imp;
     if (I && e.target.dataset.name) {
       const prevMe = I.me;
-      if (e.target.dataset.name === 'me') I.qMe = e.target.value; else I.qMate = e.target.value;
+      I.qMe = e.target.value;
       pickNames(); if (I.me !== prevMe) I.over = {}; updateNames();
     }
     if (I && e.target.id === 'imp-text') I.text = e.target.value;
@@ -1036,7 +1106,7 @@ function intro() {
   const el = $('#intro'); if (!el) return Promise.resolve();
   let seen = false; try { seen = sessionStorage.getItem('oatr:intro') === '1'; sessionStorage.setItem('oatr:intro', '1'); } catch { /* */ }
   if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.remove(); return Promise.resolve(); }
-  $('.i-mark', el).innerHTML = mark('m-intro');
+  $('.i-mark', el).innerHTML = mark('m-intro'); $('.i-banner', el).innerHTML = banner('b-intro'); $('.i-flag', el).innerHTML = flag('f-intro');
   el.classList.add('play');
   return new Promise(res => {
     const done = () => { if (el.classList.contains('out')) return; el.classList.add('out'); res(); setTimeout(() => el.remove(), 700); };

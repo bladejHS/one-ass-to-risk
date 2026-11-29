@@ -1,28 +1,29 @@
-// Brand mark: a shield holding a day/night dial — half sun, half crescent moon.
+// Brand: the user's "1* ONE ASS TO RISK" sign — black shield, white "1*", thin blue line across it.
 let n = 0;
+const SERIF = "'Libre Baskerville','Times New Roman',Times,serif";
 export function mark(cls = '') {
   const id = `mk${++n}`;
-  const rays = [140, 162, 180, 198, 220].map((a, i) => {
-    const r = a * Math.PI / 180, x1 = 60 + Math.cos(r) * 24, y1 = 58 + Math.sin(r) * 24, x2 = 60 + Math.cos(r) * (i === 2 ? 31 : 29), y2 = 58 + Math.sin(r) * (i === 2 ? 31 : 29);
-    return `<line class="m-ray" style="--r:${i}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
-  }).join('');
-  return `<svg class="mark ${cls}" viewBox="0 0 120 120" aria-hidden="true"><defs>
-<linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DCE8FF"/><stop offset=".55" stop-color="#7FAEFF"/><stop offset="1" stop-color="#2D63F0"/></linearGradient>
-<linearGradient id="${id}d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D6E5FF"/><stop offset="1" stop-color="#4D8BFF"/></linearGradient>
-<radialGradient id="${id}f" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#10275A"/><stop offset="1" stop-color="#050D22"/></radialGradient>
-<mask id="${id}m"><rect width="120" height="120" fill="#fff"/><circle cx="72.5" cy="53.5" r="7.4" fill="#000"/></mask>
+  return `<svg class="mark ${cls}" viewBox="0 0 100 120" aria-hidden="true"><defs>
+<clipPath id="${id}c"><path d="M10 8H90V68Q90 92 50 113Q10 92 10 68Z"/></clipPath>
+<linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3D7BFF"/><stop offset="1" stop-color="#1546D8"/></linearGradient>
 </defs>
-<path class="m-shield" d="M60 9 L98 21 V55 C98 82 82 100 60 111 C38 100 22 82 22 55 V21 Z" fill="url(#${id}f)" stroke="url(#${id}s)" stroke-width="2.4" stroke-linejoin="round"/>
-<path class="m-inner" d="M60 17 L91 27 V55 C91 77 78 92 60 102 C42 92 29 77 29 55 V27 Z" fill="none" stroke="#7FAEFF" stroke-opacity=".22" stroke-width=".8"/>
-<g class="m-dial">
-<circle cx="60" cy="58" r="20" fill="#081638" stroke="url(#${id}s)" stroke-width="1.1"/>
-<path class="m-sun" d="M60 38 A20 20 0 0 0 60 78 Z" fill="url(#${id}d)"/>
-<circle class="m-moon" cx="68.5" cy="57" r="8" fill="#DCE8FF" mask="url(#${id}m)"/>
-<path class="m-star" d="M73 68.5 l.9 2 2 .9 -2 .9 -.9 2 -.9 -2 -2 -.9 2 -.9z" fill="#DCE8FF"/>
-</g>
-<g stroke="#9CC4FF" stroke-width="1.6" stroke-linecap="round">${rays}</g>
+<path class="m-shield" d="M10 8H90V68Q90 92 50 113Q10 92 10 68Z" fill="#05070C" stroke="#F2F5FB" stroke-width="5" stroke-linejoin="round"/>
+<g clip-path="url(#${id}c)"><g class="m-line"><path d="M104 -6L-4 118" stroke="#05070C" stroke-width="19"/><path d="M104 -6L-4 118" stroke="#F2F5FB" stroke-width="13"/><path d="M104 -6L-4 118" stroke="url(#${id}b)" stroke-width="9"/></g></g>
+<text class="m-one" x="37" y="86" font-family="${SERIF}" font-weight="700" font-size="80" fill="#F2F5FB" text-anchor="middle">1</text>
+<text class="m-star" x="66" y="46" font-family="${SERIF}" font-weight="700" font-size="36" fill="#F2F5FB" text-anchor="middle">*</text>
 </svg>`;
 }
+/** Horizontal sign: black bars, blue band, serif lettering — like the original. */
+export function banner(cls = '') {
+  return `<svg class="banner ${cls}" viewBox="0 0 520 64" aria-label="One Ass To Risk" role="img">
+<rect x="0" y="0" width="520" height="64" rx="8" fill="#05070C"/>
+<rect class="b-band" x="0" y="15" width="520" height="34" fill="#1E5BFF"/>
+<rect x="0" y="13.5" width="520" height="1.5" fill="#C9D3E6" opacity=".7"/><rect x="0" y="49" width="520" height="1.5" fill="#C9D3E6" opacity=".7"/>
+<text x="290" y="45" font-family="${SERIF}" font-weight="700" font-size="31" letter-spacing="1" fill="#05070C" stroke="#F2F5FB" stroke-width="1.2" paint-order="stroke" text-anchor="middle">ONE ASS TO RISK</text>
+<g transform="translate(8 3) scale(.48)">${mark().replace(/<svg[^>]*>/, '').replace('</svg>', '')}</g>
+</svg>`;
+}
+export const flag = (cls = '') => `<svg class="flag ${cls}" viewBox="0 0 30 20" role="img" aria-label="România"><rect width="10" height="20" fill="#002B7F"/><rect x="10" width="10" height="20" fill="#FCD116"/><rect x="20" width="10" height="20" fill="#CE1126"/></svg>`;
 
 const P = {
   today: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',

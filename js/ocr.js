@@ -1,6 +1,7 @@
 // Photo → table rows. OCR (Tesseract.js, loaded only when needed) gives words with boxes;
 // wordsToRows() rebuilds the planning table: day-number header → columns, name on the left → row label.
 import { fold } from './parse.js';
+import { readTable } from './grid.js';
 
 const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
 const isDay = t => /^\d{1,2}$/.test(t) && +t >= 1 && +t <= 31;
@@ -144,88 +145,49 @@ function loadTesseract() {
   return loading;
 }
 
-async function prepare(file) {
-  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
-  let img = bmp;
+async function loadGray(file, maxSide = 2400) {
+  let img = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
   if (!img) { img = new Image(); img.src = URL.createObjectURL(file); await img.decode(); }
-  const w0 = img.width, h0 = img.height;
-  const scale = Math.min(3, Math.max(1, 2600 / Math.max(w0, h0)));
-  const c = document.createElement('canvas');
-  c.width = Math.round(w0 * scale); c.height = Math.round(h0 * scale);
+  const f = Math.min(2, maxSide / Math.max(img.width, img.height));
+  const w = Math.round(img.width * f), h = Math.round(img.height * f);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.imageSmoothingQuality = 'high';
-  g.filter = 'grayscale(1)';
-  g.drawImage(img, 0, 0, c.width, c.height);
-  g.filter = 'none';
-  const id = g.getImageData(0, 0, c.width, c.height);
-  cleanTable(id.data, c.width, c.height);
-  g.putImageData(id, 0, 0);
-  return c;
+  g.drawImage(img, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data;
+  const gray = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) gray[i] = (px[i * 4] * 299 + px[i * 4 + 1] * 587 + px[i * 4 + 2] * 114) / 1000;
+  return { gray, w, h };
+}
+function grayCanvas(buf, W, H) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); const id = g.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) { const v = buf[i]; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
+  g.putImageData(id, 0, 0); return c;
+}
+/** A crop of the straightened photo as a data URL (to show the user what was read). */
+export function cropURL(geo, x0, y0, x1, y1, scale = 1) {
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(geo.w, Math.ceil(x1)); y1 = Math.min(geo.h, Math.ceil(y1));
+  const W = Math.max(1, Math.round((x1 - x0) * scale)), H = Math.max(1, Math.round((y1 - y0) * scale)), b = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) b[y * W + x] = geo.g[(y0 + Math.floor(y / scale)) * geo.w + x0 + Math.floor(x / scale)];
+  return grayCanvas(b, W, H).toDataURL('image/jpeg', 0.85);
 }
 
-/** Adaptive black/white + erase the table's grid lines, so each cell's text stands alone. */
-export function cleanTable(px, w, h) {
-  const n = w * h;
-  const gray = new Uint8Array(n);
-  for (let i = 0; i < n; i++) gray[i] = px[i * 4];
-  // integral image for local mean (uneven light in phone photos)
-  const W1 = w + 1;
-  const I = new Uint32Array(W1 * (h + 1));
-  for (let y = 0; y < h; y++) {
-    let row = 0;
-    for (let x = 0; x < w; x++) { row += gray[y * w + x]; I[(y + 1) * W1 + x + 1] = I[y * W1 + x + 1] + row; }
-  }
-  const r = Math.max(8, Math.round(Math.max(w, h) / 70));
-  const dark = new Uint8Array(n);
-  for (let y = 0; y < h; y++) {
-    const y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
-    for (let x = 0; x < w; x++) {
-      const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1);
-      const sum = I[y1 * W1 + x1] - I[y0 * W1 + x1] - I[y1 * W1 + x0] + I[y0 * W1 + x0];
-      const mean = sum / ((x1 - x0) * (y1 - y0));
-      dark[y * w + x] = gray[y * w + x] < mean * 0.82 ? 1 : 0;
-    }
-  }
-  // long runs = grid lines
-  const Lv = Math.max(28, Math.round(Math.max(w, h) / 48)), Lh = Math.max(50, Math.round(w / 26));
-  const line = new Uint8Array(n);
-  for (let x = 0; x < w; x++) {
-    let run = 0;
-    for (let y = 0; y <= h; y++) {
-      if (y < h && dark[y * w + x]) run++;
-      else { if (run >= Lv) for (let k = y - run; k < y; k++) { line[k * w + x] = 1; if (x > 0) line[k * w + x - 1] = 1; if (x < w - 1) line[k * w + x + 1] = 1; } run = 0; }
-    }
-  }
-  for (let y = 0; y < h; y++) {
-    let run = 0;
-    for (let x = 0; x <= w; x++) {
-      if (x < w && dark[y * w + x]) run++;
-      else { if (run >= Lh) for (let k = x - run; k < x; k++) { line[y * w + k] = 1; if (y > 0) line[(y - 1) * w + k] = 1; if (y < h - 1) line[(y + 1) * w + k] = 1; } run = 0; }
-    }
-  }
-  for (let i = 0; i < n; i++) {
-    const v = dark[i] && !line[i] ? 0 : 255;
-    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v; px[i * 4 + 3] = 255;
-  }
-}
-
-/** file → rows (string[][]). onProgress(0…1, label) */
-export async function photoToRows(file, onProgress = () => {}) {
+/** file → { rows (string[][]), geo }. onProgress(0…1, label) */
+export async function photoToTable(file, onProgress = () => {}) {
   onProgress(0.02, 'Pregătesc poza');
-  const [T, canvas] = await Promise.all([loadTesseract(), prepare(file)]);
-  onProgress(0.08, 'Pornesc cititorul');
+  const [T, img] = await Promise.all([loadTesseract(), loadGray(file)]);
+  onProgress(0.06, 'Pornesc cititorul');
+  let base = 0, span = 1;
   const worker = await T.createWorker('ron', 1, {
-    logger: m => { if (m.status === 'recognizing text') onProgress(0.15 + m.progress * 0.83, 'Citesc tabelul'); else if (/load/.test(m.status)) onProgress(0.1, 'Descarc limba română (o singură dată)'); },
+    logger: m => { if (/load/.test(m.status) && m.progress < 1) onProgress(0.08, 'Descarc limba română (o singură dată)'); },
   });
   try {
-    await worker.setParameters({
-      tessedit_pageseg_mode: '11',
-      preserve_interword_spaces: '1',
-      tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzĂÂÎȘȚăâîșțŞŢşţ0123456789-:. ',
-    });
-    const { data } = await worker.recognize(canvas);
-    const words = (data.words || []).map(w => ({ text: w.text, ...w.bbox }));
-    onProgress(1, 'Gata');
-    return wordsToRows(words);
+    const ocr = async (buf, W, H, o) => {
+      await worker.setParameters({ tessedit_pageseg_mode: o.psm, preserve_interword_spaces: '1', tessedit_char_whitelist: o.whitelist });
+      const { data } = await worker.recognize(grayCanvas(buf, W, H));
+      return data;
+    };
+    return await readTable(img.gray, img.w, img.h, ocr, onProgress);
   } finally { worker.terminate(); }
 }
