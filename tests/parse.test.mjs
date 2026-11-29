@@ -139,9 +139,9 @@ test('holidays and hour split', () => {
   assert.equal(holidays(2027)['2027-06-01'], 'Ziua Copilului');
   assert.equal(holidays(2026)['2026-06-01'], 'Ziua Copilului · Rusaliile');
   // Noapte 20–08 starting Saturday 2026-12-05: 12 h, night 22–06 = 8 h, weekend = all 12 (Sat night + Sun morning)
-  assert.deepEqual(splitHours('2026-12-05', '20:00', '08:00'), { total: 12, night: 8, weekend: 12, holiday: 0 });
+  assert.deepEqual(splitHours('2026-12-05', '20:00', '08:00'), { total: 12, night: 8, weekend: 12, holiday: 0, wh: 12 });
   // S3 22–06 on Thu 2026-12-24 → night 8, holiday 6 (Dec 25 00–06)
-  assert.deepEqual(splitHours('2026-12-24', '22:00', '06:00'), { total: 8, night: 8, weekend: 0, holiday: 6 });
+  assert.deepEqual(splitHours('2026-12-24', '22:00', '06:00'), { total: 8, night: 8, weekend: 0, holiday: 6, wh: 6 });
   // Friday S2 14–22 = no night
   assert.equal(splitHours('2026-12-04', '14:00', '22:00').night, 0);
 });

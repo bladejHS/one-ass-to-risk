@@ -28,7 +28,7 @@ export const holidayName = key => holidays(+key.slice(0, 4))[key] || '';
 
 /** Hours of a shift starting on day `key`: {total, night, weekend, holiday}. Night = 22:00–06:00. */
 export function splitHours(key, start, end) {
-  const out = { total: 0, night: 0, weekend: 0, holiday: 0 };
+  const out = { total: 0, night: 0, weekend: 0, holiday: 0, wh: 0 };
   if (!start || !end) return out;
   const [y, m, d] = key.split('-').map(Number);
   const [h1, m1] = start.split(':').map(Number), [h2, m2] = end.split(':').map(Number);
@@ -40,8 +40,10 @@ export function splitHours(key, start, end) {
     const h = t.getHours(), dow = t.getDay();
     out.total += STEP;
     if (h >= 22 || h < 6) out.night += STEP;
-    if (dow === 0 || dow === 6) out.weekend += STEP;
-    if (holidays(t.getFullYear())[k(t)]) out.holiday += STEP;
+    const we = dow === 0 || dow === 6, hol = !!holidays(t.getFullYear())[k(t)];
+    if (we) out.weekend += STEP;
+    if (hol) out.holiday += STEP;
+    if (we || hol) out.wh += STEP;
   }
   for (const f in out) out[f] /= 60;
   return out;

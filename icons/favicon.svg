@@ -1,9 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120"><defs>
-<clipPath id="mk1c"><path d="M10 8H90V68Q90 92 50 113Q10 92 10 68Z"/></clipPath>
-<linearGradient id="mk1b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3D7BFF"/><stop offset="1" stop-color="#1546D8"/></linearGradient>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 72"><defs>
+<linearGradient id="ws1f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A7BFF"/><stop offset=".55" stop-color="#1264E8"/><stop offset="1" stop-color="#071A35"/></linearGradient>
+<linearGradient id="ws1g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6D98B"/><stop offset="1" stop-color="#E8B94F"/></linearGradient>
+<linearGradient id="ws1s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#70A9FF" stop-opacity="0"/><stop offset=".5" stop-color="#CFE3FF"/><stop offset="1" stop-color="#70A9FF" stop-opacity="0"/></linearGradient>
+<clipPath id="ws1c"><path d="M32 3L58 12V34C58 52 46 63 32 69C18 63 6 52 6 34V12Z"/></clipPath>
 </defs>
-<path class="m-shield" d="M10 8H90V68Q90 92 50 113Q10 92 10 68Z" fill="#05070C" stroke="#F2F5FB" stroke-width="5" stroke-linejoin="round"/>
-<g clip-path="url(#mk1c)"><g class="m-line"><path d="M104 -6L-4 118" stroke="#05070C" stroke-width="19"/><path d="M104 -6L-4 118" stroke="#F2F5FB" stroke-width="13"/><path d="M104 -6L-4 118" stroke="url(#mk1b)" stroke-width="9"/></g></g>
-<text class="m-one" x="37" y="86" font-family="'Libre Baskerville','Times New Roman',Times,serif" font-weight="700" font-size="80" fill="#F2F5FB" text-anchor="middle">1</text>
-<text class="m-star" x="66" y="46" font-family="'Libre Baskerville','Times New Roman',Times,serif" font-weight="700" font-size="36" fill="#F2F5FB" text-anchor="middle">*</text>
+<path class="m-shield" d="M32 3L58 12V34C58 52 46 63 32 69C18 63 6 52 6 34V12Z" fill="url(#ws1f)" stroke="url(#ws1g)" stroke-width="2.4" stroke-linejoin="round"/>
+<path class="m-inner" d="M32 8.5L53 15.8V34C53 49 43 58.4 32 63.5C21 58.4 11 49 11 34V15.8Z" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1"/>
+<polyline class="m-w" points="17,25 24.5,46 32,31 39.5,46 47,25" fill="none" stroke="#fff" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle class="m-dot" cx="47" cy="25" r="3.2" fill="url(#ws1g)"/>
+<g clip-path="url(#ws1c)"><rect class="m-sweep" x="-40" y="0" width="22" height="72" fill="url(#ws1s)" transform="skewX(-18)" opacity="0"/></g>
 </svg>

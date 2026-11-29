@@ -1,0 +1,373 @@
+// Acasă, Calendar, Detalii / Adăugare tură, Pontaj, Salariu, Rapoarte.
+import { S, save, typeById, durationH, audit } from '../store.js';
+import { MONTHS, DOW, DOW_SHORT, DOW_MON, key, keyOf, parseKey, daysIn, addDays, monIndex, todayKey, shiftMonth, longDate } from '../dates.js';
+import { dayInfo, shiftOf, spanOf, dayHours, isForced, restBefore, pontaj, recoveryBalance, holidayName, monthsWithData } from '../model.js';
+import { calc, lei, STATUS } from '../salary.js';
+import { bars, donut, legend, line, ring } from '../charts.js';
+import { $, $$, esc, fmtH, toast, haptic, actions, ui, nav, openSheet, closeSheet, repaint, confirmSheet, busy, download, loadScript } from '../core.js';
+import { ic } from '../icons.js';
+import { setDay, setShift, isSwapped, timeLabel, status, dur, relDay, dShort, firstName, avatar, chip, pageHead, monthNav, empty, tasksHTML, noteCard, addNote, delNote, unread } from './shared.js';
+
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const now = () => new Date();
+const curYM = () => { const d = now(); return { y: d.getFullYear(), m: d.getMonth() }; };
+
+/* ═════════════ ACASĂ ═════════════ */
+export function viewHome() {
+  const tk = todayKey(); const { y, m } = curYM();
+  const st = status(); const p = pontaj(y, m); const sal = calc(y, m);
+  const any = Object.keys(S.shifts).length > 0;
+  const hello = firstName() ? `Salut, ${esc(firstName())}!` : 'Salut!';
+  const role = [S.profile.functie, S.profile.grad].filter(Boolean).join(' · ') || 'Completează profilul';
+  // next shift card
+  let next;
+  if (!any) {
+    next = `<div class="next-card empty-next"><div class="nc-top"><span class="nc-label">${ic('cal')} Prima ta planificare</span></div>
+      <p class="muted">Fă o poză planificării sau importă Excelul. Restul îl fac eu: calendar, ore, colegi și salariu.</p>
+      <button class="btn primary" data-go="import">${ic('camera')} Încarcă planificarea</button></div>`;
+  } else {
+    const on = st.on; const sp = on ? st : st.next; const k = sp?.key;
+    if (!sp) next = `<div class="next-card"><div class="nc-top"><span class="nc-label">${ic('cal')} Nicio tură viitoare</span></div><p class="muted">Încarcă luna următoare ca să-ți văd turele.</p></div>`;
+    else {
+      const s = shiftOf(k); const total = Math.max(0, (sp.e - sp.s) / 36e5 - s.brk / 60);
+      const prog = on ? (Date.now() - sp.s) / (sp.e - sp.s) : 0;
+      next = `<button class="next-card" data-go="tura/${k}" style="--c:${sp.t.color}">
+        <div class="nc-top"><span class="nc-label">${ic(on ? 'zap' : 'cal')} ${on ? 'În tură acum' : 'Următoarea tură'}</span>
+          <span class="pill ${on ? 'live' : 'ok'}">${on ? '<i class="live-dot"></i>În desfășurare' : 'Planificată'}</span></div>
+        <div class="nc-date">${esc(relDay(k))}, ${dShort(k)} · <b>${s.start} – ${s.end}</b></div>
+        <div class="nc-type">${esc(sp.t.name)} · ${fmtH(total)} ore${isForced(k) ? ' <span class="force-chip">Forțare</span>' : ''}</div>
+        ${on ? `<div class="nc-prog"><i style="--p:${prog}"></i></div>` : ''}
+        ${S.settings.countdown ? `<div class="nc-count"><span data-left="${(on ? sp.e : sp.s).getTime()}">${dur((on ? sp.e : sp.s) - Date.now())}</span> ${on ? 'până la final' : 'până începe'}</div>` : ''}
+      </button>`;
+    }
+  }
+  const pctNorm = p.norm.hours ? p.worked / p.norm.hours : 0;
+  const stats = `<div class="stat-grid">
+    <button class="stat" data-go="pontaj">${ring(pctNorm, { size: 46, stroke: 5, label: ic('clock') })}<b><span data-count="${p.worked}" data-fmt="h">0</span> h</b><span>Ore lucrate în ${MONTHS[m]}</span></button>
+    <button class="stat" data-go="cal"><span class="stat-ic blue">${ic('cal')}</span><b data-count="${p.shifts}">0</b><span>Ture luna aceasta</span></button>
+    <button class="stat" data-go="cal"><span class="stat-ic green">${ic('palm')}</span><b data-count="${p.freeDays + p.recDays}">0</b><span>Zile libere</span></button>
+    <button class="stat money" data-go="salariu"><span class="stat-ic gold">${ic('wallet')}</span>${sal.hasProfile ? `<b><span data-count="${sal.brut}" data-fmt="lei">0</span> <small>lei</small></b><span>Salariu brut estimat</span>` : `<b class="sm">Adaugă salariul</b><span>pentru estimare</span>`}</button>
+  </div>`;
+  const quick = [['cal', 'cal', 'Calendar'], ['pontaj', 'clock', 'Pontaj'], ['salariu', 'wallet', 'Salariu'], ['echipa', 'users', 'Echipă'], ['concedii', 'palm', 'Concedii'], ['recuperari', 'recover', 'Recuperări'], ['rapoarte', 'chart', 'Rapoarte'], ['import', 'camera', 'Încarcă']];
+  // weekly hours (this month)
+  const weeks = []; let wk = null;
+  for (let d = 1; d <= daysIn(y, m); d++) { const k = key(y, m, d); const dt = parseKey(k); if (!wk || monIndex(dt) === 0) { wk = { label: `${d}`, value: 0 }; weeks.push(wk); } wk.value += dayHours(k).worked; }
+  const curWeek = weeks.findIndex((w, i) => { const start = +w.label; const end = weeks[i + 1] ? +weeks[i + 1].label - 1 : daysIn(y, m); const td = now().getDate(); return td >= start && td <= end; });
+  const segs = S.types.filter(t => p.per[t.id]).map(t => ({ label: t.name, value: p.per[t.id], color: t.color }));
+  const hist = monthsWithData().slice(-6).map(mk => { const [yy, mm] = mk.split('-').map(Number); return { label: MONTHS[mm - 1].slice(0, 3), value: calc(yy, mm - 1).brut }; });
+  const strip = Array.from({ length: 10 }, (_, i) => { const k = addDays(tk, i); const d = parseKey(k); const t = typeById(S.shifts[k]);
+    return `<button class="day-pill ${i === 0 ? 'is-today' : ''}" data-go="tura/${k}" style="--c:${t ? t.color : 'transparent'};--i:${i}"><span>${i === 0 ? 'Azi' : DOW_SHORT[d.getDay()]}</span><b>${d.getDate()}</b><em>${t ? esc(t.code) : '·'}</em>${isForced(k) ? '<i class="pf">F</i>' : ''}</button>`; }).join('');
+  const n = unread();
+  return `<section class="home-hero">
+      <div class="hh-bg"></div>
+      <div class="hh-top">
+        <button class="hh-user" data-go="profil">${avatar(46)}<div><h1>${hello}</h1><p>${esc(role)}</p></div></button>
+        <button class="icon-btn glass bell" data-go="notificari" aria-label="Notificări">${ic('bell')}${n ? `<span class="badge">${n}</span>` : ''}</button>
+      </div>
+      <p class="hh-date">${esc(longDate(tk))}</p>
+    </section>
+    <div class="home-body">
+      ${next}
+      ${st.on ? `<button class="ot-btn" data-act="ot-quick" data-k="${st.key}">${ic('clock')}<span>Am stat peste program</span>${dayInfo(st.key).extra ? `<b>+${fmtH(dayInfo(st.key).extra)} h</b>` : ''}</button>` : ''}
+      ${stats}
+      <section class="card"><div class="card-head"><h2>Meniu rapid</h2></div>
+        <div class="quick">${quick.map(([r, i, l], idx) => `<button class="q-item" data-go="${r}" style="--i:${idx}"><span class="q-ic">${ic(i)}</span><span>${l}</span></button>`).join('')}</div></section>
+      ${any ? `<section class="card"><div class="card-head"><h2>Următoarele zile</h2><button class="link" data-go="cal">Calendar ${ic('right')}</button></div><div class="strip">${strip}</div></section>
+      <section class="card"><div class="card-head"><h2>Ore lucrate pe săptămână</h2><span class="muted small">${MONTHS[m]}</span></div>${bars(weeks.map(w => ({ ...w, label: `${w.label}` })), { highlight: curWeek })}<p class="muted small">Săptămânile încep luni; eticheta e prima zi din lună a săptămânii.</p></section>
+      <div class="two">
+        <section class="card"><div class="card-head"><h2>Distribuția turelor</h2></div>${donut(segs, { center: String(p.shifts), sub: 'ture' })}${legend(segs)}</section>
+        <section class="card night"><div class="card-head"><h2>Ore de noapte</h2></div><div class="big-num"><b data-count="${p.night}" data-fmt="h">0</b><span>h între 22:00–06:00</span></div><div class="nbar"><i style="--w:${p.worked ? Math.min(100, p.night / p.worked * 100) : 0}%"></i></div><p class="muted small">${fmtH(p.nightEligible)} h eligibile pentru spor (min. 3 h/tură)</p></section>
+      </div>
+      ${hist.length > 1 && sal.hasProfile ? `<section class="card"><div class="card-head"><h2>Evoluția salariului estimat</h2><button class="link" data-go="salariu">Detalii ${ic('right')}</button></div>${line(hist, { color: 'var(--gold)', fmt: v => lei(v) })}</section>` : ''}` : ''}
+      <section class="card"><div class="card-head"><h2>Task-uri azi</h2><button class="link" data-go="tura/${tk}">Ziua ${ic('right')}</button></div>${tasksHTML(tk, true)}</section>
+    </div>`;
+}
+
+/* ═════════════ CALENDAR ═════════════ */
+export function viewCal() {
+  ui.cal ||= curYM();
+  const { y, m } = ui.cal; const v = ui.calView;
+  const head = `<h1 class="plan-title">PLANIFICARE PE LUNA ${MONTHS[m].toUpperCase()} ${y}</h1>`;
+  const seg = `<div class="seg" role="tablist">${[['month', 'Lună'], ['week', 'Săptămână'], ['day', 'Zi']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-act="calview" data-v="${k}" role="tab">${l}</button>`).join('')}<i class="seg-ind" style="--n:3;--x:${['month', 'week', 'day'].indexOf(v)}"></i></div>`;
+  let body = '';
+  if (v === 'month') body = calMonth(y, m);
+  else if (v === 'week') body = calWeek();
+  else body = calDay();
+  return `${head}${seg}${body}<button class="fab" data-act="add-shift" aria-label="Adaugă tură">${ic('plus')}</button>`;
+}
+function calMonth(y, m) {
+  const lead = monIndex(new Date(y, m, 1)); const n = daysIn(y, m); const tk = todayKey();
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<div class="cell pad"></div>');
+  for (let d = 1; d <= n; d++) {
+    const k = key(y, m, d); const t = typeById(S.shifts[k]); const info = dayInfo(k); const hn = holidayName(k);
+    const dow = new Date(y, m, d).getDay();
+    cells.push(`<button class="cell ${k === tk ? 'is-today' : ''} ${t ? 'has' : ''} ${dow === 0 || dow === 6 ? 'we' : ''} ${hn ? 'hol' : ''} ${k === ui.sel ? 'sel' : ''}" data-act="calday" data-k="${k}" style="--c:${t ? t.color : 'transparent'};--i:${lead + d}" ${hn ? `title="${esc(hn)}"` : ''}>
+      <span class="c-num">${d}</span><span class="c-code">${t ? esc(t.code) : ''}</span>
+      <span class="c-marks">${(S.tasks[k] || []).some(x => !x.done) ? '<i class="mk-task"></i>' : ''}${info.partners?.length ? '<i class="mk-pat"></i>' : ''}${S.notes[k]?.length ? '<i class="mk-note"></i>' : ''}${info.extra ? '<i class="mk-ot"></i>' : ''}${isSwapped(k) ? '<i class="mk-swap">⇄</i>' : ''}</span>
+      ${isForced(k) ? '<span class="c-force">F</span>' : ''}</button>`);
+  }
+  const p = pontaj(y, m);
+  const sel = ui.sel && ui.sel.startsWith(key(y, m, 1).slice(0, 7)) ? ui.sel : null;
+  return `${monthNav(y, m, 'calmonth')}
+    <div class="cal-sum"><span><b>${fmtH(p.worked)}</b> ore</span><span><b>${p.shifts}</b> ture</span><span><b>${fmtH(p.night)}</b> noapte</span><span><b>${fmtH(p.weekend)}</b> weekend</span>${p.holiday ? `<span><b>${fmtH(p.holiday)}</b> sărbători</span>` : ''}${p.forced ? `<span class="f"><b>${p.forced}</b> forțări</span>` : ''}</div>
+    <div class="cal" id="cal"><div class="dow">${DOW_MON.map(d => `<span>${d}</span>`).join('')}</div><div class="grid">${cells.join('')}</div></div>
+    ${sel ? daySummary(sel) : ''}
+    <section class="card"><div class="card-head"><h2>Legendă</h2><button class="chip-btn ${ui.paint != null ? 'on' : ''}" data-act="paint">${ic('brush')} ${ui.paint != null ? 'Gata' : 'Editare rapidă'}</button></div>
+      ${ui.paint != null ? '<p class="muted small">Alege tipul și atinge zilele din calendar.</p>' : ''}
+      <div class="legend ${ui.paint != null ? 'painting' : ''}">${S.types.map(t => `<button class="lg ${ui.paint === t.id ? 'on' : ''}" data-act="paintpick" data-id="${t.id}" style="--c:${t.color}"><i></i>${esc(t.code)}<span>${esc(t.name)}</span>${p.per[t.id] ? `<em>${p.per[t.id]}</em>` : ''}</button>`).join('')}${ui.paint != null ? `<button class="lg ${ui.paint === '' ? 'on' : ''}" data-act="paintpick" data-id="" style="--c:#94A3B8"><i></i>×<span>Șterge</span></button>` : ''}</div>
+      <div class="cal-key"><span><i class="mk-task"></i>task</span><span><i class="mk-pat"></i>colegi</span><span><i class="mk-note"></i>notiță</span><span><i class="mk-ot"></i>ore supl.</span><span class="fk">F forțare</span><span class="sw">⇄ schimb</span></div>
+    </section>`;
+}
+function daySummary(k) {
+  const s = shiftOf(k); const h = dayHours(k); const info = dayInfo(k);
+  return `<button class="day-sum" data-go="tura/${k}" style="--c:${s ? s.t.color : '#94A3B8'}">
+    <div class="ds-l"><b>${esc(cap(longDate(k)))}</b><span>${s ? `${esc(s.t.name)}${s.start ? ` · ${s.start}–${s.end}` : ''}` : 'Neplanificat'}${h.worked ? ` · ${fmtH(h.worked)} h` : ''}</span>
+    ${info.partners?.length ? `<span class="ds-p">${ic('users')} ${info.partners.map(esc).join(', ')}</span>` : ''}</div>${ic('right')}</button>`;
+}
+function calWeek() {
+  const base = ui.sel || todayKey(); const d0 = parseKey(base); const mon = addDays(base, -monIndex(d0));
+  const rows = Array.from({ length: 7 }, (_, i) => { const k = addDays(mon, i); const s = shiftOf(k); const sp = spanOf(k); const h = dayHours(k);
+    let bar = '';
+    if (sp) { const a = (sp.s.getHours() * 60 + sp.s.getMinutes()) / 1440; const len = Math.min(1 - a, (sp.e - sp.s) / 864e5); bar = `<div class="wk-bar"><i style="--a:${a};--l:${len};--c:${s.t.color}"></i>${len < (sp.e - sp.s) / 864e5 ? `<i class="cont" style="--a:0;--l:${(sp.e - sp.s) / 864e5 - len};--c:${s.t.color}"></i>` : ''}</div>`; }
+    else bar = `<div class="wk-bar"></div>`;
+    return `<button class="wk-row ${k === todayKey() ? 'is-today' : ''}" data-go="tura/${k}" style="--i:${i}"><div class="wk-d"><span>${DOW_SHORT[parseKey(k).getDay()]}</span><b>${parseKey(k).getDate()}</b></div>
+      <div class="wk-main"><div class="wk-t">${s ? `${chip(s.t, true)} ${esc(s.t.name)}` : '<span class="muted">Neplanificat</span>'}${isForced(k) ? ' <span class="force-chip">F</span>' : ''}<em>${h.worked ? `${fmtH(h.worked)} h` : ''}</em></div>${bar}</div></button>`; }).join('');
+  const end = addDays(mon, 6);
+  return `<div class="month-nav"><button class="icon-btn" data-act="calweek" data-d="-7" aria-label="Săptămâna anterioară">${ic('left')}</button><div class="mn-title"><b>${dShort(mon)} – ${dShort(end)}</b><small>Săptămâna</small></div><button class="icon-btn" data-act="calweek" data-d="7" aria-label="Săptămâna următoare">${ic('right')}</button></div>
+    <div class="wk-scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div><div class="wk">${rows}</div>`;
+}
+function calDay() {
+  const k = ui.sel || todayKey();
+  return `<div class="month-nav"><button class="icon-btn" data-act="calweek" data-d="-1" aria-label="Ziua anterioară">${ic('left')}</button><div class="mn-title"><b>${esc(cap(longDate(k)))}</b><small>${relDay(k)}</small></div><button class="icon-btn" data-act="calweek" data-d="1" aria-label="Ziua următoare">${ic('right')}</button></div>
+    ${shiftCard(k)}<section class="card"><div class="card-head"><h2>Task-uri</h2></div>${tasksHTML(k)}</section>`;
+}
+
+actions.calview = el => { ui.calView = el.dataset.v; nav.refresh(0); };
+actions.calmonth = el => { const d = +el.dataset.d; ui.cal = shiftMonth(ui.cal.y, ui.cal.m, d); nav.refresh(d); };
+actions.calweek = el => { ui.sel = addDays(ui.sel || todayKey(), +el.dataset.d); const d = parseKey(ui.sel); ui.cal = { y: d.getFullYear(), m: d.getMonth() }; nav.refresh(+el.dataset.d > 0 ? 1 : -1); };
+actions.calday = el => {
+  const k = el.dataset.k;
+  if (ui.paint != null) {
+    setShift(k, ui.paint || null, 'Editare rapidă'); save(); haptic();
+    const t = typeById(ui.paint); el.style.setProperty('--c', t ? t.color : 'transparent'); el.classList.toggle('has', !!t);
+    el.querySelector('.c-code').textContent = t ? t.code : ''; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); return;
+  }
+  if (ui.sel === k) { nav.go(`tura/${k}`); return; }
+  ui.sel = k; $$('.cell.sel').forEach(c => c.classList.remove('sel')); el.classList.add('sel');
+  const old = $('.day-sum'); const html = daySummary(k);
+  if (old) old.outerHTML = html; else $('#cal').insertAdjacentHTML('afterend', html);
+  haptic(4);
+};
+actions.paint = () => { ui.paint = ui.paint != null ? null : (S.types[0]?.id ?? ''); nav.refresh(0); };
+actions.paintpick = el => { if (ui.paint == null) return; ui.paint = el.dataset.id; nav.refresh(0); };
+
+/* ═════════════ DETALII TURĂ ═════════════ */
+function shiftCard(k) {
+  const s = shiftOf(k); const h = dayHours(k); const info = dayInfo(k); const hn = holidayName(k);
+  const dow = parseKey(k).getDay(); const we = dow === 0 || dow === 6;
+  const icon = !s ? 'cal' : s.t.work ? (s.start && (+s.start.slice(0, 2) >= 18 || +s.start.slice(0, 2) < 5) ? 'moon' : 'sun') : 'palm';
+  const rows = [
+    ['Tip tură', s ? s.t.name : '—'], ['Sâmbătă / Duminică', we ? 'Da' : 'Nu'], ['Sărbătoare legală', hn || 'Nu'],
+    ['Pauză', s && s.brk ? `${s.brk} min` : '—'], ['Ore de noapte', `${fmtH(h.night)} h`], ['Ore de weekend', `${fmtH(h.weekend)} h`],
+    ['Ore în sărbători', `${fmtH(h.holiday)} h`], ['Ore suplimentare', `${fmtH(h.extra)} h`],
+  ];
+  return `<section class="shift-card" style="--c:${s ? s.t.color : '#94A3B8'}">
+      <div class="sc-glow"></div>
+      <div class="sc-top"><span class="sc-ic">${ic(icon)}</span><div><b>${s ? esc(s.t.name) : 'Neplanificat'}</b><span>${esc(cap(longDate(k)))}</span></div></div>
+      ${s && s.start ? `<div class="sc-time">${s.start} – ${s.end}</div><div class="sc-sub">${fmtH(h.worked)} ore${s.custom ? ' · ore modificate' : ''}</div>` : `<div class="sc-sub">${s ? 'Fără program orar' : 'Adaugă o tură pentru ziua asta'}</div>`}
+      <div class="sc-tags">${isForced(k) ? `<span class="force-chip">Forțare · ${fmtH(restBefore(k))} h pauză</span>` : ''}${isSwapped(k) ? '<span class="swap-chip">⇄ schimb de tură</span>' : ''}${info.paid ? '<span class="pill gold">Ore marcate plătite</span>' : ''}</div>
+    </section>
+    <section class="card info-list">${rows.map(([a, b]) => `<div class="il-row"><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</section>`;
+}
+export function viewShift(k) {
+  const s = shiftOf(k); const info = dayInfo(k); const partners = info.partners || [];
+  return `${shiftCard(k)}
+    <div class="btn-row"><button class="btn primary" data-act="edit-shift" data-k="${k}">${ic('pencil')} ${s ? 'Modifică tura' : 'Adaugă tură'}</button>${s ? `<button class="btn ghost" data-act="del-shift" data-k="${k}">${ic('trash')} Șterge</button>` : ''}</div>
+    ${s && s.t.work ? `<section class="card"><div class="card-head"><h2>Ore suplimentare</h2></div>
+      <div class="ot-row"><button class="ot-step" data-act="ot" data-k="${k}" data-d="-0.5" aria-label="Minus jumătate de oră">−</button><div class="ot-val"><b>${fmtH(info.extra || 0)}</b><span>ore în plus</span></div><button class="ot-step" data-act="ot" data-k="${k}" data-d="0.5" aria-label="Plus jumătate de oră">+</button>
+      <div class="ot-quick">${[1, 2, 4].map(n => `<button data-act="ot" data-k="${k}" data-d="${n}">+${n} h</button>`).join('')}</div></div>
+      <label class="switch-row"><span><b>Orele acestei zile au fost plătite</b><small>Implicit primești timp liber în 90 de zile. Bifează doar dacă nu s-au compensat și ți s-au aprobat la plată.</small></span><input type="checkbox" data-act="paid" data-k="${k}" ${info.paid ? 'checked' : ''}><i></i></label>
+    </section>` : ''}
+    <section class="card"><div class="card-head"><h2>În patrulă cu</h2></div>
+      <div class="partners">${partners.map((p, i) => `<span class="pchip">${esc(p)}<button data-act="p-del" data-k="${k}" data-i="${i}" aria-label="Scoate">${ic('x')}</button></span>`).join('')}
+      <form class="p-add" data-k="${k}"><input name="p" placeholder="${partners.length ? 'Încă un coleg…' : 'Numele colegului…'}" maxlength="50" autocomplete="off" aria-label="Coleg"><button class="add-btn" aria-label="Adaugă">${ic('plus')}</button></form></div></section>
+    <section class="card"><div class="card-head"><h2>Task-uri</h2></div>${tasksHTML(k)}</section>
+    <section class="card"><div class="card-head"><h2>Notițe</h2></div><div class="notes-day">${(S.notes[k] || []).map(n => noteCard(k, n)).join('')}</div>
+      <form class="note-add" data-k="${k}"><textarea class="field note" name="text" rows="2" placeholder="Ce vrei să ții minte despre ziua asta?" maxlength="2000" aria-label="Notiță"></textarea><button class="add-btn" aria-label="Salvează notița">${ic('plus')}</button></form></section>`;
+}
+actions.ot = el => { const k = el.dataset.k; const v = Math.max(0, Math.round(((dayInfo(k).extra || 0) + +el.dataset.d) * 2) / 2); setDay(k, { extra: v || null }); audit(`Ore suplimentare ${k}: ${v} h`); save(); haptic(); nav.refresh(0, true); };
+actions['ot-quick'] = el => { nav.go(`tura/${el.dataset.k}`); };
+actions.paid = el => { setDay(el.dataset.k, { paid: el.checked || null }); audit(`Ore ${el.dataset.k} marcate ${el.checked ? 'plătite' : 'timp liber'}`); save(); toast(el.checked ? 'Marcate ca plătite' : 'Revin la timp liber'); };
+actions['p-del'] = el => { const k = el.dataset.k; const p = [...(dayInfo(k).partners || [])]; p.splice(+el.dataset.i, 1); setDay(k, { partners: p }); save(); nav.refresh(0, true); };
+actions['note-del'] = el => { delNote(el.dataset.k, el.dataset.id); toast('Notiță ștearsă'); nav.refresh(0, true); };
+actions['del-shift'] = el => confirmSheet('Ștergi tura?', 'Ziua rămâne fără tură. Task-urile și notițele rămân.', 'Șterge', () => { setShift(el.dataset.k, null, 'Tură ștearsă'); save(); toast('Tură ștearsă'); nav.refresh(0, true); });
+document.addEventListener('submit', e => {
+  const pa = e.target.closest('.p-add');
+  if (pa) { e.preventDefault(); const k = pa.dataset.k; const v = pa.p.value.trim(); if (!v) return; const p = [...(dayInfo(k).partners || [])]; v.split(/\s*[,;]\s*/).filter(Boolean).forEach(x => { if (!p.includes(x)) p.push(x); }); setDay(k, { partners: p }); save(); nav.refresh(0, true); return; }
+  const na = e.target.closest('.note-add');
+  if (na && na.dataset.k) { e.preventDefault(); if (addNote(na.dataset.k, na.text.value)) { toast('Notiță salvată'); nav.refresh(0, true); } else na.text.focus(); }
+});
+
+/* ── add / edit shift (sheet) ── */
+export function shiftSheet(k0) {
+  const st = { k: k0 || ui.sel || todayKey(), id: S.shifts[k0] ?? S.types[0].id, start: '', end: '', brk: '', rep: 'none', reps: 4, err: '' };
+  if (k0) { const s = shiftOf(k0); if (s) { st.start = dayInfo(k0).start || ''; st.end = dayInfo(k0).end || ''; st.brk = dayInfo(k0).brk || ''; } }
+  const render = () => { const t = typeById(st.id);
+    return `<div class="sheet-head"><div><h3>${k0 && S.shifts[k0] ? 'Modifică tura' : 'Adaugă tură'}</h3></div><button class="icon-btn" data-act="close" aria-label="Închide">${ic('x')}</button></div>
+    <div class="sheet-body">
+      <label class="field-l"><span>Data</span><input type="date" class="field" data-f="k" value="${st.k}"></label>
+      <div class="sec-label">Tipul turei</div>
+      <div class="type-pick">${S.types.map(x => `<button class="tp ${st.id === x.id ? 'on' : ''}" data-f="id" data-v="${x.id}" style="--c:${x.color}"><b>${esc(x.code)}</b><span>${esc(x.name)}</span>${x.start ? `<small>${x.start}–${x.end}</small>` : ''}</button>`).join('')}</div>
+      ${t && t.work ? `<div class="sec-label">Program (lasă gol pentru orele standard ${t.start ? `${t.start}–${t.end}` : ''})</div>
+      <div class="f3"><label class="field-l"><span>Început</span><input type="time" class="field" data-f="start" value="${st.start}"></label><label class="field-l"><span>Sfârșit</span><input type="time" class="field" data-f="end" value="${st.end}"></label><label class="field-l"><span>Pauză (min)</span><input type="number" min="0" max="240" step="5" inputmode="numeric" class="field" data-f="brk" value="${st.brk}"></label></div>` : ''}
+      <div class="sec-label">Repetă</div>
+      <div class="seg small">${[['none', 'O dată'], ['daily', 'Zilnic'], ['weekly', 'Săptămânal']].map(([v, l]) => `<button class="${st.rep === v ? 'on' : ''}" data-f="rep" data-v="${v}">${l}</button>`).join('')}</div>
+      ${st.rep !== 'none' ? `<label class="field-l"><span>De câte ori</span><input type="number" min="2" max="60" class="field" data-f="reps" value="${st.reps}" inputmode="numeric"></label>` : ''}
+      <div class="form-err ${st.err ? 'show' : ''}" role="alert">${esc(st.err)}</div>
+      <button class="btn primary wide" data-act="save-shift" data-busy="Salvez">${ic('check')} Salvează tura</button>
+    </div>`; };
+  openSheet(render, sheet => {
+    sheet.addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (!b) return; st[b.dataset.f] = b.dataset.v; st.err = ''; repaint(); });
+    sheet.addEventListener('input', e => { const f = e.target.dataset.f; if (f) st[f] = e.target.value; });
+    sheet.addEventListener('click', e => {
+      const sv = e.target.closest('[data-act="save-shift"]'); if (!sv) return;
+      if (!st.k) { st.err = 'Alege data.'; repaint(); return; }
+      if ((st.start && !st.end) || (!st.start && st.end)) { st.err = 'Completează și începutul, și sfârșitul (sau lasă-le goale).'; repaint(); return; }
+      if (st.start && st.start === st.end) { st.err = 'Începutul și sfârșitul nu pot fi la aceeași oră.'; repaint(); return; }
+      if (st.brk && (+st.brk < 0 || +st.brk > 240)) { st.err = 'Pauza trebuie să fie între 0 și 240 de minute.'; repaint(); return; }
+      const n = st.rep === 'none' ? 1 : Math.max(2, Math.min(60, +st.reps || 2)); const step = st.rep === 'weekly' ? 7 : 1;
+      busy(sv, async () => {
+        for (let i = 0; i < n; i++) { const k = addDays(st.k, i * step); setShift(k, st.id, k0 ? 'Tură modificată' : 'Tură adăugată'); setDay(k, { start: st.start || null, end: st.end || null, brk: st.brk ? +st.brk : null }); }
+        save(); await new Promise(r => setTimeout(r, 250));
+      }).then(() => { setTimeout(() => { closeSheet(); toast(n > 1 ? `${n} ture salvate` : 'Tură salvată'); const d = parseKey(st.k); ui.cal = { y: d.getFullYear(), m: d.getMonth() }; ui.sel = st.k; nav.refresh(0, true); }, 500); });
+    });
+  });
+}
+actions['add-shift'] = () => shiftSheet(null);
+actions['edit-shift'] = el => shiftSheet(el.dataset.k);
+
+/* ═════════════ PONTAJ ═════════════ */
+export function viewPontaj() {
+  ui.pm ||= curYM(); const { y, m } = ui.pm; const mode = ui.pmode || 'luna';
+  const seg = `<div class="seg">${[['luna', 'Luna curentă'], ['istoric', 'Istoric']].map(([k, l]) => `<button class="${mode === k ? 'on' : ''}" data-act="pmode" data-v="${k}">${l}</button>`).join('')}<i class="seg-ind" style="--n:2;--x:${mode === 'luna' ? 0 : 1}"></i></div>`;
+  if (mode === 'istoric') {
+    const yr = ui.py || y;
+    const months = Array.from({ length: 12 }, (_, i) => ({ i, p: pontaj(yr, i) })).filter(x => x.p.shifts || x.p.worked);
+    const tot = months.reduce((a, x) => { for (const f of ['worked', 'night', 'weekend', 'holiday', 'extra', 'shifts']) a[f] = (a[f] || 0) + x.p[f]; return a; }, {});
+    return `${pageHead('Pontaj', 'Ore lucrate și drepturi de timp liber')}${seg}
+      <div class="month-nav"><button class="icon-btn" data-act="pyear" data-d="-1" aria-label="Anul anterior">${ic('left')}</button><div class="mn-title"><b>${yr}</b><small>Anual</small></div><button class="icon-btn" data-act="pyear" data-d="1" aria-label="Anul următor">${ic('right')}</button></div>
+      ${months.length ? `<section class="card">${bars(Array.from({ length: 12 }, (_, i) => ({ label: MONTHS[i].slice(0, 1).toUpperCase(), value: pontaj(yr, i).worked })))}</section>
+      <div class="stat-grid three"><div class="stat"><b>${fmtH(tot.worked)}</b><span>ore în ${yr}</span></div><div class="stat"><b>${tot.shifts}</b><span>ture</span></div><div class="stat"><b>${fmtH(tot.night)}</b><span>ore noapte</span></div></div>
+      <section class="card table-card"><table class="tbl"><thead><tr><th>Luna</th><th>Ore</th><th>Noapte</th><th>Weekend</th><th>Sărb.</th><th>Supl.</th></tr></thead><tbody>
+      ${months.map(({ i, p }) => `<tr data-act="pgo" data-y="${yr}" data-m="${i}"><td>${cap(MONTHS[i])}</td><td>${fmtH(p.worked)}</td><td>${fmtH(p.night)}</td><td>${fmtH(p.weekend)}</td><td>${fmtH(p.holiday)}</td><td>${fmtH(p.extra)}</td></tr>`).join('')}
+      </tbody></table></section>` : empty('chart', 'Niciun pontaj în anul ăsta', 'Încarcă o planificare ca să-ți calculez orele.', `<button class="btn primary" data-go="import">${ic('camera')} Încarcă planificarea</button>`)}`;
+  }
+  const p = pontaj(y, m); const rb = recoveryBalance(todayKey());
+  const rows = [['Ore lucrate', p.worked, 'h', 'clock'], ['Ore de zi', p.day, 'h', 'sun'], ['Ore de noapte', p.night, 'h', 'moon'], ['Ore de weekend', p.weekend, 'h', 'cal'], ['Ore în sărbători legale', p.holiday, 'h', 'star'], ['Ore suplimentare', p.extra, 'h', 'zap'], ['Ore recuperate', p.recovered, 'h', 'recover'], ['Ore de recuperat (total)', rb.owed, 'h', 'history'], ['Zile lucrate', p.workDays, '', 'briefcase'], ['Zile libere', p.freeDays + p.recDays, '', 'palm'], ['Concediu de odihnă', p.leaveDays, 'zile', 'palm'], ['Concediu medical', p.sickDays, 'zile', 'alert']];
+  return `${pageHead('Pontaj', 'Ore lucrate și drepturi de timp liber')}${seg}${monthNav(y, m, 'pmonth')}
+    <div class="stat-grid three"><div class="stat"><b data-count="${p.worked}" data-fmt="h">0</b><span>Ore lucrate</span></div><div class="stat"><b data-count="${p.shifts}">0</b><span>Ture efectuate</span></div><div class="stat"><b data-count="${p.freeDays + p.recDays}">0</b><span>Zile libere</span></div></div>
+    <section class="card"><div class="card-head"><h2>Normă vs. lucrat</h2><span class="muted small">${p.norm.days} zile lucrătoare × 8 h</span></div>
+      <div class="norm"><div class="norm-bar"><i style="--w:${Math.min(100, p.worked / (p.norm.hours || 1) * 100)}%"></i></div><div class="norm-l"><span>${fmtH(p.worked)} h lucrate</span><span>normă ${p.norm.hours} h</span></div></div></section>
+    <section class="card table-card"><div class="card-head"><h2>Detaliu pontaj</h2></div>${rows.map(([l, v, u, i], idx) => `<div class="il-row" style="--i:${idx}"><span>${ic(i)} ${l}</span><b>${u === 'h' ? fmtH(v) + ' h' : v + (u ? ' ' + u : '')}</b></div>`).join('')}</section>
+    ${p.forced ? `<div class="note-box warn">${ic('alert')} ${p.forced} ${p.forced === 1 ? 'forțare' : 'forțări'} luna aceasta (sub 12 h pauză între ture).</div>` : ''}
+    <section class="card"><div class="card-head"><h2>Exportă raportul</h2></div><div class="btn-row three"><button class="btn ghost" data-act="exp" data-f="pdf" data-busy="PDF">${ic('pdf')} PDF</button><button class="btn ghost" data-act="exp" data-f="xlsx" data-busy="Excel">${ic('sheet')} Excel</button><button class="btn ghost" data-act="exp" data-f="csv" data-busy="CSV">${ic('down')} CSV</button></div></section>`;
+}
+actions.pmode = el => { ui.pmode = el.dataset.v; nav.refresh(0); };
+actions.pmonth = el => { ui.pm = shiftMonth(ui.pm.y, ui.pm.m, +el.dataset.d); nav.refresh(+el.dataset.d); };
+actions.pyear = el => { ui.py = (ui.py || ui.pm.y) + +el.dataset.d; nav.refresh(+el.dataset.d); };
+actions.pgo = el => { ui.pm = { y: +el.dataset.y, m: +el.dataset.m }; ui.pmode = 'luna'; nav.refresh(0); };
+
+/* ═════════════ SALARIU ═════════════ */
+export function viewSalary() {
+  ui.sm ||= curYM(); const { y, m } = ui.sm; const c = calc(y, m);
+  const pm = shiftMonth(y, m, -1); const prev = calc(pm.y, pm.m);
+  if (!c.hasProfile) return `${pageHead('Salariu', 'Calculator salarial')}${monthNav(y, m, 'smonth')}
+    ${empty('wallet', 'Completează datele salariale', 'Am nevoie de salariul de funcție, de grad și gradație (din fluturaș) ca să estimez drepturile. Datele rămân doar pe telefonul tău.', `<button class="btn primary" data-act="edit-profile" data-sec="salariu">${ic('pencil')} Completează acum</button>`)}`;
+  const diff = prev.brut ? (c.brut - prev.brut) / prev.brut * 100 : null;
+  const hist = monthsWithData().slice(-6).map(mk => { const [yy, mm] = mk.split('-').map(Number); return { label: MONTHS[mm - 1].slice(0, 3), value: calc(yy, mm - 1).brut }; });
+  const comp = c.comp.map((x, i) => {
+    const open = ui.salOpen[x.id]; const st = STATUS[x.status];
+    return `<div class="acc ${open ? 'open' : ''}" style="--i:${i}">
+      <button class="acc-h" data-act="sacc" data-id="${x.id}" aria-expanded="${!!open}"><span class="acc-t"><b>${esc(x.name)}</b><span class="st st-${x.status}">${st.label}</span></span><span class="acc-v">${x.amount ? `${x.id === 'baza' ? '' : '+ '}${lei(x.amount)}` : (x.status === 'conditionat' && x.hoursInfo > 0 ? `${fmtH(x.hoursInfo)} h timp liber` : '0 lei')}</span>${ic('chevdown')}</button>
+      <div class="acc-b"><div>
+        ${x.detail?.length ? `<div class="kv">${x.detail.map(([a, b]) => `<div><span>${esc(a)}</span><b>${typeof b === 'number' ? (/orar|Salariu|Gradație|grad|funcție/i.test(a) ? lei(b) : fmtH(b) + ' h') : esc(b)}</b></div>`).join('')}</div>` : ''}
+        <p><b>Formula:</b> ${esc(x.formula)}</p><p><b>Condiții:</b> ${esc(x.condition)}</p>
+        <p class="src">${ic('info')} ${esc(x.source)} · ${esc(x.article)} · ${esc(st.hint)}</p></div></div></div>`;
+  }).join('');
+  return `${pageHead('Salariu', 'Estimare transparentă, pe surse')}${monthNav(y, m, 'smonth')}
+    <section class="money-card"><div class="mc-anim"></div>
+      <span class="mc-l">Total brut estimat · ${MONTHS[m]} ${y}</span>
+      <b class="mc-v"><span data-count="${c.brut}" data-fmt="lei">0</span> <small>lei</small></b>
+      <div class="mc-row">${diff != null ? `<span class="trend ${diff >= 0 ? 'up' : 'down'}">${ic('trend')} ${diff >= 0 ? '+' : ''}${diff.toFixed(1).replace('.', ',')}% față de ${MONTHS[pm.m]}</span>` : ''}${c.net != null ? `<span class="net">Net estimat <b>${lei(c.net)}</b></span>` : ''}</div>
+      <div class="mc-split"><div><span>Salariu de bază</span><b>${lei(c.base)}</b></div><div><span>Sporuri</span><b>${lei(c.brut - c.base)}</b></div><div><span>Salariu orar</span><b>${lei(c.hourly)}</b></div></div>
+    </section>
+    ${c.owedHours > 0 ? `<div class="note-box">${ic('recover')} <span><b>${fmtH(c.owedHours)} h</b> lucrate în weekend, sărbători sau peste program se compensează cu timp liber în 90 de zile — nu se adaugă la bani (Legea 141/2025, art. XVIII). <button class="link" data-go="recuperari">Recuperări</button></span></div>` : ''}
+    <section class="card"><div class="card-head"><h2>Componente</h2><span class="muted small">${esc(c.ruleset.title)} · ${esc(c.ruleset.id)}</span></div><div class="accs">${comp}</div></section>
+    ${hist.length > 1 ? `<section class="card"><div class="card-head"><h2>Istoric salarial estimat</h2></div>${line(hist, { color: 'var(--gold)', fmt: v => lei(v) })}</section>` : ''}
+    <section class="card legal"><h2>Cum calculez</h2><p>${esc(c.ruleset.summary)} Regulile verificate la ${c.ruleset.verified.split('-').reverse().join('.')}. Sumele sunt estimări brute; fluturașul tău e cel care contează.</p>
+      <div class="st-legend">${Object.entries(STATUS).map(([k, v]) => `<span class="st st-${k}">${v.label}</span>`).join('')}</div></section>
+    <div class="btn-row three"><button class="btn ghost" data-act="edit-profile" data-sec="salariu">${ic('pencil')} Date</button><button class="btn ghost" data-act="exp" data-f="pdf" data-what="sal" data-busy="PDF">${ic('pdf')} PDF</button><button class="btn ghost" data-act="exp" data-f="xlsx" data-what="sal" data-busy="Excel">${ic('sheet')} Excel</button></div>`;
+}
+actions.smonth = el => { ui.sm = shiftMonth(ui.sm.y, ui.sm.m, +el.dataset.d); nav.refresh(+el.dataset.d); };
+actions.sacc = el => { const id = el.dataset.id; ui.salOpen[id] = !ui.salOpen[id]; el.closest('.acc').classList.toggle('open', !!ui.salOpen[id]); el.setAttribute('aria-expanded', !!ui.salOpen[id]); };
+
+/* ═════════════ RAPOARTE ═════════════ */
+export function viewReports() {
+  const tab = ui.repTab; const { y, m } = curYM();
+  let months = [];
+  if (tab === 'luna') months = [{ y, m }];
+  else if (tab === 'trim') { const q = Math.floor(m / 3) * 3; months = [0, 1, 2].map(i => ({ y, m: q + i })); }
+  else months = Array.from({ length: 12 }, (_, i) => ({ y, m: i }));
+  const ps = months.map(x => ({ ...x, p: pontaj(x.y, x.m), c: calc(x.y, x.m) }));
+  const sum = f => ps.reduce((a, x) => a + x.p[f], 0);
+  const label = tab === 'luna' ? `${MONTHS[m]} ${y}` : tab === 'trim' ? `T${Math.floor(m / 3) + 1} ${y}` : `${y}`;
+  const prevM = shiftMonth(y, m, -1); const prevWorked = pontaj(prevM.y, prevM.m).worked;
+  const chg = tab === 'luna' && prevWorked ? (sum('worked') - prevWorked) / prevWorked * 100 : null;
+  const dayBars = tab === 'luna' ? (() => { const arr = [0, 0, 0, 0, 0, 0, 0]; for (let d = 1; d <= daysIn(y, m); d++) arr[monIndex(new Date(y, m, d))] += dayHours(key(y, m, d)).worked; return DOW_MON.map((l, i) => ({ label: l, value: arr[i] })); })() : ps.map(x => ({ label: MONTHS[x.m].slice(0, 3), value: x.p.worked }));
+  const tiles = [['moon', sum('night'), 'Noapte'], ['cal', sum('weekend'), 'Weekend'], ['star', sum('holiday'), 'Sărbători'], ['zap', sum('extra'), 'Suplimentare'], ['recover', ps.reduce((a, x) => a + x.p.recovered, 0), 'Recuperate'], ['briefcase', sum('shifts'), 'Ture']];
+  return `${pageHead('Rapoarte', label)}
+    <div class="seg">${[['luna', 'Lună'], ['trim', 'Trimestru'], ['an', 'An']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="rtab" data-v="${k}">${l}</button>`).join('')}<i class="seg-ind" style="--n:3;--x:${['luna', 'trim', 'an'].indexOf(tab)}"></i></div>
+    <section class="card"><div class="card-head"><h2>Ore lucrate</h2>${chg != null ? `<span class="trend ${chg >= 0 ? 'up' : 'down'}">${ic('trend')} ${chg >= 0 ? '+' : ''}${chg.toFixed(0)}%</span>` : ''}</div>
+      <div class="big-num"><b data-count="${sum('worked')}" data-fmt="h">0</b><span>h</span></div>${bars(dayBars)}</section>
+    <div class="stat-grid three">${tiles.map(([i, v, l]) => `<div class="stat"><span class="stat-ic">${ic(i)}</span><b>${i === 'briefcase' ? v : fmtH(v) + ' h'}</b><span>${l}</span></div>`).join('')}</div>
+    ${ps.some(x => x.c.hasProfile) && ps.length > 1 ? `<section class="card"><div class="card-head"><h2>Evoluție salarială estimată</h2></div>${line(ps.map(x => ({ label: MONTHS[x.m].slice(0, 3), value: x.c.brut })), { color: 'var(--gold)', fmt: v => lei(v) })}</section>` : ''}
+    <section class="card"><div class="card-head"><h2>Exportă</h2></div><div class="btn-row three"><button class="btn ghost" data-act="exp" data-f="pdf" data-what="rep" data-busy="PDF">${ic('pdf')} PDF</button><button class="btn ghost" data-act="exp" data-f="xlsx" data-what="rep" data-busy="Excel">${ic('sheet')} Excel</button><button class="btn ghost" data-act="exp" data-f="csv" data-what="rep" data-busy="CSV">${ic('down')} CSV</button></div></section>`;
+}
+actions.rtab = el => { ui.repTab = el.dataset.v; nav.refresh(0); };
+
+/* ═════════════ EXPORT (PDF / Excel / CSV) ═════════════ */
+function exportRows(what) {
+  if (what === 'sal') {
+    const { y, m } = ui.sm; const c = calc(y, m);
+    return { title: `Salariu estimat ${MONTHS[m]} ${y}`, head: ['Componentă', 'Statut', 'Sumă (lei)', 'Sursă'], rows: [...c.comp.map(x => [x.name, STATUS[x.status].label, Math.round(x.amount), `${x.source} ${x.article}`]), ['Total brut estimat', '', Math.round(c.brut), ''], ...(c.net != null ? [['Net estimat', '', Math.round(c.net), '']] : [])] };
+  }
+  if (what === 'rep') {
+    const { y } = curYM();
+    return { title: `Raport ${y}`, head: ['Luna', 'Ore lucrate', 'Ture', 'Noapte', 'Weekend', 'Sărbători', 'Suplimentare', 'Recuperate'], rows: Array.from({ length: 12 }, (_, i) => { const p = pontaj(y, i); return [cap(MONTHS[i]), +p.worked.toFixed(1), p.shifts, +p.night.toFixed(1), +p.weekend.toFixed(1), +p.holiday.toFixed(1), +p.extra.toFixed(1), +p.recovered.toFixed(1)]; }) };
+  }
+  const { y, m } = ui.pm || curYM();
+  const rows = [];
+  for (let d = 1; d <= daysIn(y, m); d++) { const k = key(y, m, d); const s = shiftOf(k); const h = dayHours(k);
+    rows.push([`${String(d).padStart(2, '0')}.${String(m + 1).padStart(2, '0')}.${y}`, DOW[parseKey(k).getDay()], s ? s.t.name : '', s && s.start ? `${s.start}-${s.end}` : '', +h.worked.toFixed(2), +h.night.toFixed(2), +h.weekend.toFixed(2), +h.holiday.toFixed(2), +h.extra.toFixed(2), isForced(k) ? 'da' : '']); }
+  return { title: `Pontaj ${MONTHS[m]} ${y}`, head: ['Data', 'Ziua', 'Tura', 'Program', 'Ore', 'Noapte', 'Weekend', 'Sărbători', 'Suplimentare', 'Forțare'], rows };
+}
+const plain = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[ȘșŞş]/g, c => (c === 'Ș' || c === 'Ş' ? 'S' : 's')).replace(/[ȚțŢţ]/g, c => (c === 'Ț' || c === 'Ţ' ? 'T' : 't'));
+actions.exp = el => busy(el, async () => {
+  const { title, head, rows } = exportRows(el.dataset.what || 'pontaj'); const f = el.dataset.f;
+  const name = title.toLowerCase().replace(/\s+/g, '-');
+  if (f === 'csv') { const csv = [head, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n'); download(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }), `${name}.csv`); }
+  else if (f === 'xlsx') { const XLSX = await loadScript('vendor/xlsx.full.min.js', 'XLSX'); const ws = XLSX.utils.aoa_to_sheet([[title], [], head, ...rows]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'WorkShift'); XLSX.writeFile(wb, `${name}.xlsx`); }
+  else {
+    const J = await loadScript('vendor/jspdf.umd.min.js', 'jspdf'); const doc = new J.jsPDF({ orientation: head.length > 6 ? 'landscape' : 'portrait', unit: 'pt', format: 'a4' });
+    const W = doc.internal.pageSize.getWidth(); let yy = 48;
+    doc.setFillColor(7, 26, 53); doc.rect(0, 0, W, 34, 'F'); doc.setTextColor(255); doc.setFontSize(12); doc.text('WorkShift', 28, 22); doc.setTextColor(232, 185, 79); doc.text('Turele tale, mereu sub control!', W - 28, 22, { align: 'right' });
+    doc.setTextColor(7, 26, 53); doc.setFontSize(16); doc.text(plain(title), 28, yy); yy += 22;
+    const cw = (W - 56) / head.length; doc.setFontSize(9);
+    const rowOut = (r, bold) => { if (yy > doc.internal.pageSize.getHeight() - 40) { doc.addPage(); yy = 40; } if (bold) { doc.setFillColor(238, 243, 251); doc.rect(28, yy - 11, W - 56, 16, 'F'); } r.forEach((c, i) => doc.text(plain(String(c)).slice(0, Math.floor(cw / 4.6)), 30 + i * cw, yy)); yy += 16; };
+    rowOut(head, true); rows.forEach(r => rowOut(r));
+    doc.setFontSize(8); doc.setTextColor(120); doc.text(plain('Generat de WorkShift. Valorile salariale sunt estimari; fluturasul oficial este cel valabil.'), 28, doc.internal.pageSize.getHeight() - 20);
+    doc.save(`${name}.pdf`);
+  }
+  audit(`Export ${f.toUpperCase()}: ${title}`);
+});

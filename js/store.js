@@ -1,39 +1,110 @@
+// All data lives on the phone (localStorage). With a PIN set, it is stored AES-GCM encrypted
+// with a key derived from the PIN (PBKDF2) — without the PIN nobody can read it, not even from a backup of the browser.
 const KEY = 'oatr:v1';
+const ENC = 'oatr:enc';
 
-export const PALETTE = ['#5AA9FF', '#7B83FF', '#2F6BFF', '#3CCFCF', '#9CC4FF', '#B58CFF', '#46D6A8', '#FFB65C', '#FF6B7A', '#5B6B8C', '#9AA7C7', '#E6EDFF'];
+export const PALETTE = ['#70A9FF', '#1264E8', '#3B82F6', '#22B8CF', '#8B5CF6', '#20B879', '#E8B94F', '#F97316', '#EF4444', '#64748B', '#94A3B8', '#0EA5E9'];
 
 export const DEFAULT_TYPES = [
-  { id: 'S1', name: 'Schimbul 1', code: 'S1', start: '06:00', end: '14:00', color: '#9CC4FF', work: true },
-  { id: 'S2', name: 'Schimbul 2', code: 'S2', start: '14:00', end: '22:00', color: '#5AA9FF', work: true },
-  { id: 'S3', name: 'Schimbul 3', code: 'S3', start: '22:00', end: '06:00', color: '#2F6BFF', work: true },
-  { id: 'Z', name: 'Zi', code: 'Z', start: '08:00', end: '20:00', color: '#3CCFCF', work: true },
-  { id: 'N', name: 'Noapte', code: 'N', start: '20:00', end: '08:00', color: '#7B83FF', work: true },
-  { id: 'CURS', name: 'Curs', code: 'Curs', start: '', end: '', color: '#B58CFF', work: true },
-  { id: 'L', name: 'Liber', code: 'L', start: '', end: '', color: '#5B6B8C', work: false },
-  { id: 'CO', name: 'Concediu de odihnă', code: 'CO', start: '', end: '', color: '#46D6A8', work: false },
-  { id: 'CM', name: 'Concediu medical', code: 'CM', start: '', end: '', color: '#FF6B7A', work: false },
+  { id: 'S1', name: 'Schimbul 1', code: 'S1', start: '06:00', end: '14:00', color: '#70A9FF', work: true },
+  { id: 'S2', name: 'Schimbul 2', code: 'S2', start: '14:00', end: '22:00', color: '#1264E8', work: true },
+  { id: 'S3', name: 'Schimbul 3', code: 'S3', start: '22:00', end: '06:00', color: '#6366F1', work: true },
+  { id: 'Z', name: 'Tură de zi', code: 'Z', start: '08:00', end: '20:00', color: '#22B8CF', work: true },
+  { id: 'N', name: 'Tură de noapte', code: 'N', start: '20:00', end: '08:00', color: '#4338CA', work: true },
+  { id: 'CURS', name: 'Curs', code: 'Curs', start: '', end: '', color: '#8B5CF6', work: true },
+  { id: 'L', name: 'Liber', code: 'L', start: '', end: '', color: '#94A3B8', work: false },
+  { id: 'REC', name: 'Recuperare', code: 'R', start: '', end: '', color: '#E8B94F', work: false, recovery: true },
+  { id: 'CO', name: 'Concediu de odihnă', code: 'CO', start: '', end: '', color: '#20B879', work: false },
+  { id: 'CM', name: 'Concediu medical', code: 'CM', start: '', end: '', color: '#EF4444', work: false },
 ];
 
-const fresh = () => ({ v: 1, types: JSON.parse(JSON.stringify(DEFAULT_TYPES)), shifts: {}, tasks: {}, days: {}, notes: {}, aliases: {}, prefName: '', mateName: '', created: Date.now() });
+const EMPTY_PROFILE = {
+  nume: '', prenume: '', foto: '', email: '', telefon: '',
+  institutie: 'Poliția Română', inspectorat: '', judet: '', structura: '', subunitate: '', functie: '', grad: '', gradatie: '', vechime: '', dataIncadrarii: '',
+  salFunctie: '', salGrad: '', salGradatie: '', sporuri: [], retineri: '', program: '8',
+};
+const fresh = () => ({
+  v: 1, types: JSON.parse(JSON.stringify(DEFAULT_TYPES)), shifts: {}, tasks: {}, days: {}, notes: {}, aliases: {}, prefName: '', created: Date.now(),
+  profile: { ...EMPTY_PROFILE }, settings: { theme: 'auto', countdown: true, onboarded: false, pin: false, notif: true },
+  team: [], swaps: [], leaves: [], recov: [], notifs: [], audit: [],
+});
 
-function valid(o) {
-  return o && o.v === 1 && Array.isArray(o.types) && o.shifts && typeof o.shifts === 'object';
+function valid(o) { return o && o.v === 1 && Array.isArray(o.types) && o.shifts && typeof o.shifts === 'object'; }
+/** Older saves → current shape (nothing is thrown away). */
+function migrate(o) {
+  const f = fresh();
+  for (const k of Object.keys(f)) if (o[k] == null) o[k] = f[k];
+  o.profile = { ...EMPTY_PROFILE, ...o.profile };
+  o.settings = { ...f.settings, ...o.settings };
+  if (!o.types.some(t => t.id === 'REC')) o.types.splice(Math.max(0, o.types.findIndex(t => t.id === 'L') + 1), 0, { ...DEFAULT_TYPES.find(t => t.id === 'REC') });
+  if (!o.settings.onboarded && Object.keys(o.shifts).length) o.settings.onboarded = true;
+  return o;
 }
 
-function load() {
+export let S = fresh();
+export let locked = false;
+let cryptoKey = null, salt = null;
+
+(function load() {
+  if (localStorage.getItem(ENC)) { locked = true; return; }
+  try { const r = JSON.parse(localStorage.getItem(KEY)); if (valid(r)) S = migrate(r); } catch { /* corrupt → fresh */ }
+})();
+
+/* ── crypto ── */
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function deriveKey(pin, saltBytes) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: saltBytes, iterations: 210000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function writeEncrypted() {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, new TextEncoder().encode(JSON.stringify(S)));
+  localStorage.setItem(ENC, JSON.stringify({ salt: b64(salt), iv: b64(iv), data: b64(data) }));
+  localStorage.removeItem(KEY);
+}
+/** Unlock with the PIN. Returns true when the PIN is right. */
+export async function unlock(pin) {
   try {
-    const r = JSON.parse(localStorage.getItem(KEY));
-    if (valid(r)) { r.tasks ||= {}; r.days ||= {}; r.notes ||= {}; r.aliases ||= {}; r.prefName ||= ''; return r; }
-  } catch { /* corrupt → fresh */ }
-  return fresh();
+    const blob = JSON.parse(localStorage.getItem(ENC));
+    salt = unb64(blob.salt);
+    cryptoKey = await deriveKey(pin, salt);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(blob.iv) }, cryptoKey, unb64(blob.data));
+    S = migrate(JSON.parse(new TextDecoder().decode(plain)));
+    locked = false; return true;
+  } catch { cryptoKey = null; return false; }
 }
+export async function setPin(pin) {
+  salt = crypto.getRandomValues(new Uint8Array(16));
+  cryptoKey = await deriveKey(pin, salt);
+  S.settings.pin = true;
+  await writeEncrypted();
+}
+export async function removePin() {
+  S.settings.pin = false; cryptoKey = null;
+  localStorage.removeItem(ENC);
+  localStorage.setItem(KEY, JSON.stringify(S));
+}
+export const lockNow = () => { if (S.settings.pin) { locked = true; S = fresh(); cryptoKey = null; } };
 
-export let S = load();
-export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* full */ } };
+let pending = null;
+export function save() {
+  if (locked) return;
+  if (S.settings.pin && cryptoKey) { clearTimeout(pending); pending = setTimeout(() => writeEncrypted().catch(() => {}), 120); return; }
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* full */ }
+}
 export function replaceState(o) {
-  if (!valid(o)) throw new Error('Fișier de backup invalid');
-  o.tasks ||= {}; o.days ||= {}; o.notes ||= {}; o.aliases ||= {}; o.prefName ||= '';
-  S = o; save();
+  if (!valid(o)) throw new Error('Fișierul nu este un backup WorkShift');
+  const pin = S.settings.pin;
+  S = migrate(o); S.settings.pin = pin && !!cryptoKey;
+  save();
+}
+export function wipeAll() { localStorage.removeItem(KEY); localStorage.removeItem(ENC); S = fresh(); cryptoKey = null; locked = false; }
+
+/* ── journal (audit) ── */
+export function audit(what) {
+  S.audit.unshift({ t: Date.now(), what });
+  if (S.audit.length > 400) S.audit.length = 400;
 }
 
 export const typeById = id => (id == null ? null : S.types.find(t => t.id === id) || null);
