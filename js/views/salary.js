@@ -34,6 +34,7 @@ function precision(c) {
   items.push([nr.calibrated ? 'ok' : 'warn', nr.calibrated ? `Ore de noapte: tarif calibrat din fluturașul pe ${nr.calibrated}.` : `Ore de noapte: ${fmtH(c.p.nightEligible)} h × 25% din salariul de funcție ÷ normă (${(nr.rate).toFixed(2).replace('.', ',')} lei/h). Devine sigur după ce scanezi fluturașul unei luni pe care o ai și în calendar.`]);
   items.push(['warn', 'Majorarea salariului lunar și reținerile le iau din ultimul fluturaș; dacă se schimbă, se schimbă și suma.']);
   if (!c.p.shifts) items.unshift(['warn', 'Nu ai ture în luna asta — încarcă planificarea ca să calculez orele de noapte și de weekend.']);
+  if (c.p.sickDays) items.push(['warn', `Concediu medical: ${c.p.sickDays} ${c.p.sickDays === 1 ? 'zi' : 'zile'}. Am păstrat salariul de bază și drepturile fixe întregi (OG nr. 38/2003, art. 37 alin. (1): polițiștii în incapacitate temporară de muncă primesc salariile de bază și celelalte drepturi bănești avute). În zilele de CM nu ai ore de noapte sau de weekend. Dacă fluturașul arată altfel (ex. hrana redusă), scanează-l și ajustez.`]);
   return `<section class="card precision"><div class="card-head"><h2>Cât de sigură e suma</h2></div>${items.map(([k, t]) => `<div class="pr-row ${k}"><span>${k === 'ok' ? '✓' : '!'}</span><p>${esc(t)}</p></div>`).join('')}</section>`;
 }
 export function viewSalary() {
