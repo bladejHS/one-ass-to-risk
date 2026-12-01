@@ -1,7 +1,8 @@
 // WorkShift openings, part 2 (2026-12-02): short night-call scenes that take turns with the chase, one per launch.
 // Fictional characters only (no real names): the user asked for scenes from calls; real people's names were left out.
 // Each scene: playScene(canvas, draw, { onTitle }) → Promise, same title moment and skip as the chase.
-import { TAU, ease, easeIO, lights, bubble, officer, car } from './chase.js';
+import { TAU, ease, easeIO, lights, bubble, officer, car, swat, beam, amadeus, shop } from './chase.js';
+import { S } from './store.js';
 
 const TITLE = 4700, END = 7800;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -272,7 +273,176 @@ function sceneDispatch(ctx, t, W, H, sz) {
   bubble(ctx, 'Cu girofarul! Mi-e foame!', W * .4, dy - h * .98, W * .33, dy - h * .82, fade(t, 5300, 7600), sz);
 }
 
-export const SCENES = { fridge: sceneFridge, radiation: sceneRadiation, call: sceneCall, dispatch: sceneDispatch };
+/* ───────── shared bits for the street scenes ───────── */
+/** Character names come from Setări (on the phone only); the published app has only role labels. */
+export const CAST = { pension: 'Agent-șef principal', spin: 'Agentul de la volan', doctor: 'Agentul de serviciu', swat: '' };
+const castName = k => { try { const v = (S.settings?.cast?.[k] || '').trim(); if (v) return v; if (k === 'swat') return S.profile?.nume ? `Agent ${S.profile.nume}` : 'Agentul mascat'; } catch { /* */ } return CAST[k] || ''; };
+function tag(ctx, text, x, y, sz, col = '#E8B94F') {
+  ctx.save(); ctx.font = `800 ${Math.max(11, sz * .72)}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + 14, h = sz * 1.2, bx = Math.max(6, Math.min(x - w / 2, ctx.canvas.clientWidth - w - 6));
+  ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.beginPath(); ctx.roundRect(bx, y - h, w, h, 9); ctx.fill();
+  ctx.fillStyle = col; ctx.fillText(text, bx + w / 2, y - h / 2 + 1); ctx.restore();
+}
+/** Night street from the side: black sky, a dark skyline, pavement and road. Returns the road line for cars. */
+function street(ctx, W, H) {
+  const ground = H * .66;
+  const sky = ctx.createLinearGradient(0, 0, 0, ground); sky.addColorStop(0, '#000'); sky.addColorStop(1, '#050b18');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, ground);
+  for (let i = 0; i < 9; i++) { const bx = i * W / 8 - 10, bh = H * (.08 + .1 * (Math.sin(i * 7.1) * .5 + .5)); ctx.fillStyle = '#080c15'; ctx.fillRect(bx, ground - bh, W / 8 - 4, bh);
+    for (let k = 0; k < 4; k++) if (Math.sin(i * 13 + k * 5) > .2) { ctx.fillStyle = 'rgba(255,200,130,.4)'; ctx.fillRect(bx + 6 + (k % 2) * 14, ground - bh + 10 + Math.floor(k / 2) * 16, 5, 7); } }
+  ctx.fillStyle = '#0c1018'; ctx.fillRect(0, ground - 6, W, 8);
+  const rg = ctx.createLinearGradient(0, ground, 0, H); rg.addColorStop(0, '#0d1017'); rg.addColorStop(1, '#030407'); ctx.fillStyle = rg; ctx.fillRect(0, ground + 2, W, H - ground);
+  ctx.fillStyle = 'rgba(220,228,240,.45)'; for (let x = 0; x < W; x += 120) ctx.fillRect(x, ground + (H - ground) * .42, 60, 3);
+  return ground;
+}
+function sirenGlow(ctx, x, y, L, t) {
+  const lb = lights(t); if (!lb.red && !lb.blue) return lb;
+  const gg = ctx.createRadialGradient(x, y, 1, x, y, L * .9); const c = lb.red ? '255,60,60' : '70,140,255';
+  gg.addColorStop(0, `rgba(${c},.85)`); gg.addColorStop(.12, `rgba(${c},.35)`); gg.addColorStop(1, `rgba(${c},0)`);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(x - L, y - L, L * 2, L * 2); ctx.restore();
+  return lb;
+}
+const SZ = (W) => Math.max(14, Math.min(20, W * .042));
+
+/* ───────── scene: retiring "next month", at the petrol station ───────── */
+function scenePension(ctx, t, W, H, sz) {
+  const g = street(ctx, W, H); const L = Math.min(W * .42, 330, H * .5), cy = g + (H - g) * .3;
+  // the station: canopy with its sign, a pump, light pouring down
+  const cx0 = W * .02, cw = W * .96, ch = H * .05, top = g - H * .27;
+  const lg = ctx.createLinearGradient(0, top, 0, g + 40); lg.addColorStop(0, 'rgba(255,255,255,.28)'); lg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = lg; ctx.fillRect(cx0, top, cw, g - top + 40);
+  ctx.fillStyle = '#e9edf3'; ctx.fillRect(cx0, top, cw, ch); ctx.fillStyle = '#d32f2f'; ctx.fillRect(cx0, top + ch, cw, 4);
+  ctx.save(); ctx.fillStyle = '#0B1B33'; ctx.font = `900 ${ch * .62}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('PETROM', W / 2, top + ch / 2 + 1); ctx.restore();
+  ctx.fillStyle = '#1a2030'; ctx.fillRect(W * .12, top + ch, 8, g - top - ch); ctx.fillRect(W * .86, top + ch, 8, g - top - ch);
+  ctx.fillStyle = '#c62828'; ctx.fillRect(W * .7, g - H * .1, W * .08, H * .1); ctx.fillStyle = '#111'; ctx.fillRect(W * .715, g - H * .085, W * .05, H * .03);
+  // the patrol car parked, lights idle-flashing; the old hand leans on it with a coffee
+  const px = W * .02; car(ctx, px, cy, L, { police: true, lb: lights(t), wheel: 0 }); sirenGlow(ctx, px + L * .47, cy - L * .415, L, t);
+  const h = L * .75, ox = px + L * 1.12;
+  officer(ctx, ox, cy, h, 0, ox, cy, false);
+  ctx.fillStyle = '#ddd'; ctx.fillRect(ox + h * .14, cy - h * .6, h * .07, h * .09); // the coffee
+  ctx.fillStyle = '#9a9aa0'; ctx.fillRect(ox - h * .02, cy - h * .84, h * .1, h * .02); // grey moustache
+  partner(ctx, ox + h * .55, cy, h * .95);
+  tag(ctx, castName('pension'), ox, cy - h * 1.12, sz);
+  bubble(ctx, 'Nepoate, luna viitoare ies la pensie.', ox, cy - h * 1.28, ox + h * .05, cy - h * 1.15, fade(t, 500, 2700), sz);
+  bubble(ctx, 'Asta ziceai și anul trecut.', ox + h * .6, cy - h * 1.28, ox + h * .58, cy - h * 1.08, fade(t, 2900, 4300), sz);
+  bubble(ctx, 'De data asta e sigur. Mai iau o cafea.', ox, cy - h * 1.28, ox + h * .05, cy - h * 1.15, fade(t, 4500, 7600), sz);
+}
+
+/* ───────── scene: spinning the patrol car (seen from above) ───────── */
+function carTop(ctx, x, y, s, a, lb) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.roundRect(-s * .52, -s * .25, s * 1.04, s * .5, s * .12); ctx.fill();
+  ctx.fillStyle = '#eef2f8'; ctx.beginPath(); ctx.roundRect(-s * .5, -s * .23, s, s * .46, s * .12); ctx.fill();
+  ctx.fillStyle = '#1264E8'; ctx.fillRect(-s * .5, -s * .23, s, s * .05); ctx.fillRect(-s * .5, s * .18, s, s * .05);
+  ctx.fillStyle = '#0b1220'; ctx.beginPath(); ctx.roundRect(-s * .18, -s * .19, s * .44, s * .38, s * .06); ctx.fill(); // glass
+  ctx.fillStyle = '#e9edf3'; ctx.fillRect(-s * .1, -s * .17, s * .26, s * .34); // roof
+  ctx.fillStyle = lb.red ? '#ff3b3b' : '#5a1414'; ctx.fillRect(-s * .02, -s * .15, s * .08, s * .14);
+  ctx.fillStyle = lb.blue ? '#3d8bff' : '#102a5c'; ctx.fillRect(-s * .02, s * .01, s * .08, s * .14);
+  ctx.fillStyle = '#fff6d8'; ctx.fillRect(s * .47, -s * .18, s * .03, s * .08); ctx.fillRect(s * .47, s * .1, s * .03, s * .08);
+  ctx.restore();
+}
+function sceneSpin(ctx, t, W, H, sz) {
+  // an empty car park at night, from above
+  ctx.fillStyle = '#07090d'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(230,236,245,.25)'; ctx.lineWidth = 3;
+  for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.moveTo(i * W / 6, H * .3); ctx.lineTo(i * W / 6, H * .38); ctx.stroke(); ctx.beginPath(); ctx.moveTo(i * W / 6, H * .86); ctx.lineTo(i * W / 6, H * .94); ctx.stroke(); }
+  const cx = W / 2, cy = H * .62, R = Math.min(W, H) * .2, s = Math.min(W * .34, 200);
+  const spin = ease(t / 900) * (1 - ease((t - 5200) / 900)), a = (t / 1000) * 5.5 * (t < 5200 ? 1 : 1 - ease((t - 5200) / 900) * .7);
+  // tyre marks: circles that build up
+  ctx.strokeStyle = 'rgba(0,0,0,.9)'; ctx.lineWidth = 6;
+  for (const r of [R * .85, R * 1.15]) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.min(TAU, t / 2200 * TAU)); ctx.stroke(); }
+  for (let i = 0; i < 8; i++) { const q = ((t / 700) + i / 8) % 1, aa = a - q * 2; ctx.fillStyle = `rgba(170,175,185,${.2 * (1 - q) * spin})`; ctx.beginPath(); ctx.arc(cx + Math.cos(aa) * R, cy + Math.sin(aa) * R, 10 + q * 40, 0, TAU); ctx.fill(); }
+  const lb = lights(t);
+  if (lb.red || lb.blue) { const gg = ctx.createRadialGradient(cx, cy, 4, cx, cy, W * .7); gg.addColorStop(0, lb.red ? 'rgba(255,40,40,.25)' : 'rgba(40,110,255,.28)'); gg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gg; ctx.fillRect(0, 0, W, H); }
+  const px = cx + Math.cos(a) * R * spin, py = cy + Math.sin(a) * R * spin;
+  carTop(ctx, px, py, s, a + Math.PI / 2 * spin, lb);
+  tag(ctx, castName('spin'), W / 2, H * .42, sz);
+  bubble(ctx, 'Echipajul 5, unde sunteți?', W / 2, H * .37, W * .9, H * .2, fade(t, 600, 2200), sz);
+  bubble(ctx, 'În sens giratoriu!', W / 2, H * .37, W / 2, H * .44, fade(t, 2400, 4200), sz);
+  bubble(ctx, 'Verificam direcția. Merge.', W / 2, H * .37, W / 2, H * .44, fade(t, 5300, 7600), sz);
+}
+
+/* ───────── scene: on the phone with the hospital doctor ───────── */
+function doctor(ctx, x, y, h) {
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.fillStyle = '#f2f4f7'; ctx.beginPath(); ctx.moveTo(x - h * .12, y - h * .78); ctx.lineTo(x + h * .12, y - h * .78); ctx.lineTo(x + h * .17, y - h * .1); ctx.lineTo(x - h * .17, y - h * .1); ctx.closePath(); ctx.fill(); // white coat
+  ctx.strokeStyle = '#2f3b52'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x - h * .05, y - h * .76); ctx.quadraticCurveTo(x, y - h * .55, x + h * .05, y - h * .76); ctx.stroke(); // stethoscope
+  ctx.strokeStyle = '#2f3b52'; ctx.lineWidth = h * .055; ctx.beginPath(); ctx.moveTo(x - h * .05, y - h * .12); ctx.lineTo(x - h * .05, y); ctx.moveTo(x + h * .05, y - h * .12); ctx.lineTo(x + h * .05, y); ctx.stroke();
+  head(ctx, x, y - h * .86, h * .075);
+  ctx.fillStyle = '#5a3a24'; ctx.beginPath(); ctx.arc(x, y - h * .88, h * .085, Math.PI * .9, Math.PI * 2.1); ctx.fill(); ctx.fillRect(x - h * .085, y - h * .88, h * .03, h * .14); ctx.fillRect(x + h * .055, y - h * .88, h * .03, h * .14); // hair
+  ctx.strokeStyle = '#f2f4f7'; ctx.lineWidth = h * .05; ctx.beginPath(); ctx.moveTo(x - h * .08, y - h * .72); ctx.lineTo(x - h * .09, y - h * .87); ctx.stroke();
+  ctx.fillStyle = '#9fd1ff'; ctx.fillRect(x - h * .12, y - h * .94, h * .045, h * .085); // phone
+  ctx.restore();
+}
+function sceneDoctor(ctx, t, W, H, sz) {
+  // split: left the officer by the car, right the hospital corridor
+  const g = street(ctx, W, H); const h = Math.min(H * .3, W * .6), y = g + (H - g) * .3;
+  ctx.fillStyle = '#0e1a22'; ctx.fillRect(W * .52, H * .3, W * .48, y - H * .3); // hospital wall
+  ctx.fillStyle = 'rgba(160,230,255,.12)'; ctx.fillRect(W * .52, H * .3, W * .48, y - H * .3);
+  ctx.fillStyle = '#1c9a6b'; ctx.fillRect(W * .58, H * .33, W * .36, H * .04); ctx.save(); ctx.fillStyle = '#fff'; ctx.font = `900 ${H * .024}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('URGENȚE', W * .76, H * .35); ctx.restore();
+  ctx.fillStyle = '#3d8bff'; ctx.fillRect(W * .515, H * .3, 4, y - H * .3);
+  officer(ctx, W * .25, y, h, 0, W * .25, y, false);
+  ctx.fillStyle = '#9fd1ff'; ctx.fillRect(W * .25 + h * .08, y - h * .95, h * .045, h * .085);
+  doctor(ctx, W * .78, y, h * .95);
+  tag(ctx, castName('doctor'), W * .25, y - h * 1.12, sz); tag(ctx, 'Doctorița de gardă', W * .78, y - h * 1.08, sz, '#9CFFC0');
+  bubble(ctx, 'Cum ați spus că vă numiți?', W * .7, y - h * 1.3, W * .75, y - h * 1.1, fade(t, 400, 1900), sz);
+  bubble(ctx, 'Fasui, doamna, Fasui! De la fasole!', W * .3, y - h * 1.3, W * .25, y - h * 1.14, fade(t, 2100, 4100), sz);
+  bubble(ctx, 'Aaa, și cu ciolan?', W * .7, y - h * 1.3, W * .75, y - h * 1.1, fade(t, 4300, 7600), sz);
+}
+
+/* ───────── scene: the roadside stop with a card reader ───────── */
+function sceneBribe(ctx, t, W, H, sz) {
+  const g = street(ctx, W, H); const L = Math.min(W * .5, 340, H * .5), cy = g + (H - g) * .3;
+  const pol = W - L * .55; car(ctx, pol, cy, L, { police: true, lb: lights(t), wheel: 0 }); sirenGlow(ctx, pol + L * .47, cy - L * .415, L, t);
+  const cx = W * .02; beam(ctx, cx + L, cy, L, .8); car(ctx, cx, cy, L, { wheel: 0, brake: true });
+  const h = L * .62, ox = cx + L * .62;
+  officer(ctx, ox, cy + 4, h, 0, ox, cy, false);
+  // the card reader, beeping
+  ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.roundRect(ox - h * .2, cy - h * .66, h * .14, h * .2, 4); ctx.fill();
+  ctx.fillStyle = (t % 600) < 300 ? '#3ee07a' : '#164a2a'; ctx.fillRect(ox - h * .185, cy - h * .64, h * .11, h * .06);
+  bubble(ctx, '200 la băiatu’ sau amendă 2000?', ox, cy - h * 1.25, ox, cy - h * 1.02, fade(t, 500, 2600), sz);
+  bubble(ctx, 'Merge și contactless?', W * .3, cy - h * 1.25, cx + L * .45, cy - L * .3, fade(t, 2800, 4300), sz);
+  bubble(ctx, 'Merge. Bonul vi-l dau la anul.', ox, cy - h * 1.25, ox, cy - h * 1.02, fade(t, 4500, 7600), sz);
+}
+
+/* ───────── scene: the masked agent fines Amadeus at the shop ───────── */
+function sceneSwat(ctx, t, W, H, sz) {
+  const g = street(ctx, W, H);
+  const sw = Math.min(W * .62, 330), sx = W - sw - W * .02; shop(ctx, sx, g - 6, sw, H * .19);
+  const h = Math.min(H * .25, W * .55);
+  const ax = sx + sw * .15; amadeus(ctx, ax, g - 4, h * .95, t);
+  tag(ctx, 'Amadeus', ax, g - 4 - h * 1.07, sz);
+  const k = ease((t - 300) / 900), mx = -h * .4 + (ax - h * .55 + h * .4) * k;
+  swat(ctx, mx, g - 2, h * .95, k < 1 ? t / 85 : 0, true);
+  if (t > 1300) { ctx.fillStyle = '#f2f4f8'; ctx.fillRect(mx + h * .22, g - h * .7, h * .14, h * .18); ctx.fillStyle = '#c33'; ctx.fillRect(mx + h * .22, g - h * .7, h * .14, h * .03); } // the fine book
+  tag(ctx, castName('swat'), mx, g - 4 - h * 1.07, sz, '#4D94FF');
+  bubble(ctx, 'Amendă: cerșit fără autorizație!', mx + h * .3, g - h * 1.25, mx + h * .05, g - h * 1.0, fade(t, 1300, 3000), sz);
+  bubble(ctx, 'Ai un leu, tatiii? S-o plătesc.', ax, g - h * 1.25, ax, g - h * 1.0, fade(t, 3200, 5000), sz);
+  bubble(ctx, '...Am doar card. Ai POS?', mx + h * .3, g - h * 1.25, mx + h * .05, g - h * 1.0, fade(t, 5200, 7600), sz);
+}
+
+/* ───────── scene: "I've got a deal" (watches inside the coat) ───────── */
+function sceneWatch(ctx, t, W, H, sz) {
+  const g = street(ctx, W, H); const h = Math.min(H * .26, W * .56), y = g + 4;
+  const L = Math.min(W * .5, 340, H * .5); car(ctx, W * .55, g + (H - g) * .3, L, { police: true, lb: lights(t), wheel: 0 }); sirenGlow(ctx, W * .55 + L * .47, g + (H - g) * .3 - L * .415, L, t);
+  const ox = W * .34, open = ease((t - 900) / 500);
+  officer(ctx, ox, y, h, 0, ox, y, false);
+  if (open > 0) { // the coat flap with the watches
+    ctx.save(); ctx.fillStyle = '#0d1424'; ctx.beginPath(); ctx.moveTo(ox + h * .06, y - h * .8); ctx.lineTo(ox + h * (.06 + .3 * open), y - h * .78); ctx.lineTo(ox + h * (.06 + .32 * open), y - h * .3); ctx.lineTo(ox + h * .1, y - h * .3); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 6; i++) { const wx = ox + h * (.12 + .11 * (i % 2)) * open + h * .02, wy = y - h * (.72 - .14 * Math.floor(i / 2));
+      ctx.fillStyle = '#E8B94F'; ctx.beginPath(); ctx.arc(wx + h * .04, wy, h * .03, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(wx + h * .04, wy, h * .018, 0, TAU); ctx.fill();
+      if ((t / 150 + i) % 6 < 1) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(wx + h * .06, wy - h * .02, 2.5, 0, TAU); ctx.fill(); } }
+    ctx.restore();
+  }
+  // the customer
+  const cx = W * .1; ctx.fillStyle = '#2b3240'; ctx.beginPath(); ctx.roundRect(cx - h * .12, y - h * .78, h * .24, h * .46, h * .06); ctx.fill(); head(ctx, cx, y - h * .87, h * .075);
+  ctx.strokeStyle = '#1c2230'; ctx.lineWidth = h * .08; ctx.beginPath(); ctx.moveTo(cx - h * .05, y - h * .34); ctx.lineTo(cx - h * .05, y); ctx.moveTo(cx + h * .05, y - h * .34); ctx.lineTo(cx + h * .05, y); ctx.stroke();
+  bubble(ctx, 'Am o combinație: vrei un ceas de 1000 de lei? Ți-l dau cu 200.', ox, y - h * 1.22, ox, y - h * 1.02, fade(t, 800, 3200), sz);
+  bubble(ctx, 'E original?', cx + h * .3, y - h * 1.22, cx, y - h * 1.02, fade(t, 3400, 4600), sz);
+  bubble(ctx, 'Original. Merge și când stă.', ox, y - h * 1.22, ox, y - h * 1.02, fade(t, 4800, 7600), sz);
+}
+
+export const SCENES = { fridge: sceneFridge, radiation: sceneRadiation, call: sceneCall, dispatch: sceneDispatch, pension: scenePension, spin: sceneSpin, doctor: sceneDoctor, bribe: sceneBribe, swat: sceneSwat, watch: sceneWatch };
+void SZ;
 
 export function playScene(canvas, name, { onTitle } = {}) {
   const draw = SCENES[name];

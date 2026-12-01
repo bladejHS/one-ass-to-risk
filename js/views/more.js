@@ -243,7 +243,11 @@ export function viewSettings() {
       <label class="switch-row"><span><b>Apar la CM și la forțări</b><small>Când atingi o zi cu concediu medical sau cu forțare, intră cineva din stânga și comentează.</small></span><input type="checkbox" data-act="set-toggle" data-k="cameos" ${s.cameos !== false ? 'checked' : ''}><i></i></label>
       <label class="fld"><span>Cine apare la concediu medical</span><input class="field" data-set="cameoCM" value="${esc(s.cameoCM || '')}" placeholder="ex. Șeful de tură" maxlength="50"></label>
       <label class="fld"><span>Cine apare la forțări</span><input class="field" data-set="cameoForce" value="${esc(s.cameoForce || '')}" placeholder="ex. Cel care face planificarea" maxlength="50"></label>
-      <p class="muted small">Numele le scrii tu și rămân doar pe telefonul tău.</p></section>
+      <label class="fld"><span>Scena de la Petrom (pensia)</span><input class="field" data-cast="pension" value="${esc(s.cast?.pension || '')}" placeholder="Agent-șef principal" maxlength="50"></label>
+      <label class="fld"><span>Scena cu mașina care se învârte</span><input class="field" data-cast="spin" value="${esc(s.cast?.spin || '')}" placeholder="Agentul de la volan" maxlength="50"></label>
+      <label class="fld"><span>Scena cu doctorița</span><input class="field" data-cast="doctor" value="${esc(s.cast?.doctor || '')}" placeholder="Agentul de serviciu" maxlength="50"></label>
+      <label class="fld"><span>Mascatul care-l amendează pe Amadeus</span><input class="field" data-cast="swat" value="${esc(s.cast?.swat || '')}" placeholder="Agent ${esc(S.profile.nume || '')}" maxlength="50"></label>
+      <p class="muted small">Numele le scrii tu și rămân doar pe telefonul tău. Apar deasupra personajelor din calendar și din scenele de la deschidere.</p></section>
     <section class="card"><div class="card-head"><h2>Tipuri de tură</h2></div>${typeEditor()}<button class="btn ghost wide" data-act="t-add">${ic('plus')} Tip nou</button></section>
     <section class="card"><div class="card-head"><h2>Date</h2></div>
       <div class="btn-row"><button class="btn ghost" data-act="bk-out">${ic('down')} Backup</button><label class="btn ghost">${ic('up')} Restaurează<input type="file" accept=".json,application/json" id="bk-in" hidden></label></div>
@@ -258,6 +262,7 @@ function typeEditor() {
     <button class="icon-btn subtle" data-act="t-del" aria-label="Șterge tipul">${ic('trash')}</button></div>`).join('')}</div>`;
 }
 document.addEventListener('input', e => { const k = e.target.dataset.set; if (k) { S.settings[k] = e.target.value; save(); } });
+document.addEventListener('input', e => { const k = e.target.dataset.cast; if (k) { (S.settings.cast ||= {})[k] = e.target.value; save(); } });
 document.addEventListener('input', e => {
   const f = e.target.dataset.tf; if (!f) return;
   const t = typeById(e.target.closest('[data-tid]').dataset.tid); if (!t) return;

@@ -170,7 +170,7 @@ function van(ctx, x, y, L, o) {
 }
 
 /** A masked intervention officer: helmet, balaclava, plate carrier, rifle at the ready, walking right. */
-function swat(ctx, x, y, h, phase, rim) {
+export function swat(ctx, x, y, h, phase, rim) {
   const sw = Math.sin(phase) * h * .1;
   ctx.save();
   ctx.fillStyle = '#040507'; ctx.strokeStyle = '#040507'; ctx.lineCap = 'round';
@@ -218,7 +218,7 @@ function heli(ctx, x, y, s, t) {
 }
 
 /** Headlight beam forward from the car's nose. */
-function beam(ctx, x, y, L, a) {
+export function beam(ctx, x, y, L, a) {
   const g = ctx.createLinearGradient(x, 0, x + L * 1.6, 0);
   g.addColorStop(0, `rgba(255,246,214,${.55 * a})`); g.addColorStop(1, 'rgba(255,246,214,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y - L * .175); ctx.lineTo(x + L * 1.6, y - L * .32); ctx.lineTo(x + L * 1.6, y + L * .02); ctx.lineTo(x, y - L * .15); ctx.closePath(); ctx.fill();
@@ -302,7 +302,7 @@ export function bubble(ctx, text, x, y, px, py, a, size) {
 }
 
 /** Amadeus, who stands by the shop door every night: beanie, beard, long coat, paper cup held out. */
-function amadeus(ctx, x, y, h, tg) {
+export function amadeus(ctx, x, y, h, tg) {
   ctx.save(); ctx.lineCap = 'round';
   const sway = Math.sin(tg / 500) * h * .015;
   ctx.strokeStyle = '#3b3326'; ctx.lineWidth = h * .09;
@@ -318,7 +318,7 @@ function amadeus(ctx, x, y, h, tg) {
 }
 
 /** The shop on the corner: lit windows, a door and a sign with its name. */
-function shop(ctx, x, ground, w, h) {
+export function shop(ctx, x, ground, w, h, label = 'PROFI') {
   ctx.fillStyle = '#11151d'; ctx.fillRect(x, ground - h, w, h);
   const gl = ctx.createLinearGradient(0, ground - h * .72, 0, ground);
   gl.addColorStop(0, 'rgba(255,244,220,.85)'); gl.addColorStop(1, 'rgba(255,230,190,.55)');
@@ -333,7 +333,7 @@ function shop(ctx, x, ground, w, h) {
   const sh = h * .2; ctx.fillStyle = '#f2f4f8'; ctx.fillRect(x + w * .08, ground - h - sh * .2, w * .84, sh);
   ctx.save(); ctx.shadowColor = 'rgba(255,255,255,.8)'; ctx.shadowBlur = 14;
   ctx.fillStyle = '#0B1B33'; ctx.font = `900 ${sh * .72}px 'Plus Jakarta Sans', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('PROFI', x + w / 2, ground - h - sh * .2 + sh / 2 + 1); ctx.restore();
+  ctx.fillText(label, x + w / 2, ground - h - sh * .2 + sh / 2 + 1); ctx.restore();
 }
 
 function prologue(ctx, tg, W, H, L, carY, lb) {
