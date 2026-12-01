@@ -42,7 +42,8 @@ export function viewOnline() {
       <div class="olm-days">${[0, 1, 2].map(i => { const k = addDays(tk, i); return `<span><i>${i ? ['Azi', 'Mâine', 'Poimâine'][i] : 'Azi'}</i>${chipOf(m.shifts[k])}</span>`; }).join('')}</div>
       ${m.me ? '' : `<button class="icon-btn" data-act="ol-new" data-id="${m.id}" aria-label="Cere schimb cu ${esc(m.display_name)}">${ic('swap')}</button>`}</div>`).join('');
   return `${head}
-    <section class="ol-team"><div><small>Echipa</small><b>${esc(cache.prof.team?.name || '')}</b></div><button class="ol-code" data-act="ol-code" data-code="${esc(cache.prof.team?.code || '')}">${ic('users')} Cod: <b>${esc(cache.prof.team?.code || '')}</b></button></section>
+    <section class="ol-team"><button class="ol-tname" data-act="ol-rename" data-v="${esc(cache.prof.team?.name || '')}"><small>Echipa ${ic('pencil')}</small><b>${esc(cache.prof.team?.name || '')}</b></button><button class="ol-code" data-act="ol-code" data-code="${esc(cache.prof.team?.code || '')}">${ic('users')} Cod: <b>${esc(cache.prof.team?.code || '')}</b></button></section>
+    <button class="btn primary wide ol-share" data-act="ol-code" data-code="${esc(cache.prof.team?.code || '')}">${ic('up')} Trimite codul colegilor</button>
     ${inc.length ? `<section class="card"><div class="card-head"><h2>Cereri primite</h2><span class="badge-n">${inc.length}</span></div>${inc.map(r => reqRow(r, 'in')).join('')}</section>` : ''}
     ${out.length ? `<section class="card"><div class="card-head"><h2>Cererile tale</h2></div>${out.map(r => reqRow(r, 'out')).join('')}</section>` : ''}
     <section class="card"><div class="card-head"><h2>Colegii (${cache.members.length})</h2><button class="link" data-act="ol-reload">${ic('loop')} Actualizează</button></div>${members}
@@ -84,9 +85,12 @@ actions['ol-join'] = el => { const c = $('#ol-join')?.value.trim(); if (!c) retu
 actions['ol-create'] = el => { const n = $('#ol-tname')?.value.trim(); if (!n || n.length < 2) { toast('Scrie numele echipei', 'err'); return; } run(el, () => cloud.createTeam(n), 'Echipă creată. Dă codul colegilor.').then(() => { cache = null; nav.refresh(0, true); }); };
 actions['ol-out'] = el => run(el, () => cloud.signOut(), 'Ai ieșit din cont').then(() => { cache = null; ui.olSent = false; nav.refresh(0, true); });
 actions['ol-leave'] = el => run(el, () => cloud.leaveTeam(), 'Ai părăsit echipa').then(() => { cache = null; nav.refresh(0, true); });
+actions['ol-rename'] = el => openSheet(() => `<div class="sheet-head"><div><h3>Numele echipei</h3></div><button class="icon-btn" data-act="close" aria-label="Închide">${ic('x')}</button></div>
+  <div class="sheet-body"><input class="field" id="ol-newname" maxlength="60" value="${esc(el.dataset.v || '')}"><button class="btn primary wide" data-act="ol-rename-go">${ic('check')} Salvează</button></div>`);
+actions['ol-rename-go'] = el => { const n = $('#ol-newname')?.value.trim(); if (!n || n.length < 2) { toast('Scrie un nume de cel puțin 2 litere', 'err'); return; } run(el, () => cloud.renameTeam(n), 'Numele echipei e schimbat').then(() => { closeSheet(); cache = null; nav.refresh(0, true); }); };
 actions['ol-reload'] = () => { cache = null; nav.refresh(0, true); };
 actions['ol-sync'] = el => run(el, () => cloud.syncUp(), 'Turele și poza tale sunt actualizate').then(() => { cache = null; nav.refresh(0, true); });
-actions['ol-code'] = el => { const c = el.dataset.code; const txt = `Intră în echipa mea din WorkShift cu codul ${c}`; if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else navigator.clipboard?.writeText(c).then(() => toast('Cod copiat')); };
+actions['ol-code'] = el => { const c = el.dataset.code; const txt = `Intră în echipa mea, codul este: ${c}.\nhttps://bladejhs.github.io/one-ass-to-risk/`; if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else navigator.clipboard?.writeText(txt).then(() => toast('Mesaj copiat: lipește-l pe WhatsApp')); };
 actions['ol-yes'] = el => run(el, () => cloud.decide(el.dataset.id, true), 'Schimb acceptat. Ți-am actualizat calendarul.').then(() => { cache = null; nav.refresh(0, true); });
 actions['ol-no'] = el => run(el, () => cloud.decide(el.dataset.id, false), 'Cerere refuzată').then(() => { cache = null; nav.refresh(0, true); });
 actions['ol-cancel'] = el => run(el, () => cloud.cancel(el.dataset.id), 'Cerere anulată').then(() => { cache = null; nav.refresh(0, true); });
@@ -116,8 +120,14 @@ actions['ol-send-req'] = el => {
 export function bootCloud() {
   if (!cloud.configured()) return;
   const known = () => { try { return !!localStorage.getItem('ws:auth'); } catch { return false; } };
-  if (!known()) return; // only start the client for people who signed in once
-  cloud.client().then(() => cloud.onCloud(ev => {
+  // the listener is always there (also for someone who signs in during this visit); the client starts only for
+  // people who signed in before
+  if (known()) cloud.client().catch(() => {});
+  Promise.resolve().then(() => cloud.onCloud(ev => {
+    if (ev.type === 'alarm') import('./patrol.js').then(m => m.showAlarm(ev.row));
+    if (ev.type === 'alarm-response' || ev.type === 'alarm') import('./patrol.js').then(m => m.invalidate());
+    if (ev.type === 'alarm-response' && ev.row?.accept) cloud.activeAlarms().then(list => { if (list.some(a => a.mine && a.id === ev.row.alarm_id)) { toast('Cealaltă echipă este pe drum!', 'ok'); try { navigator.vibrate?.([100, 60, 100]); } catch { /* */ } if (ui.route === 'patrula') nav.refresh(0, true); } });
+    if (ev.type === 'roster' && (ui.route === 'cal' || ui.route === 'home')) nav.refresh(0, true);
     if (ev.type === 'incoming' && ev.row?.status === 'pending') toast('Ai o cerere nouă de schimb de tură', 'ok');
     if (ev.type === 'answered') toast(ev.row.status === 'accepted' ? 'Colegul a acceptat schimbul. Calendarul e actualizat.' : ev.row.status === 'declined' ? 'Colegul a refuzat schimbul' : 'Cerere actualizată');
     if (ev.type === 'applied' && ui.route === 'cal') nav.refresh(0, true);

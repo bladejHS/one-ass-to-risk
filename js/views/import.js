@@ -292,6 +292,8 @@ function applyImport() {
     });
   }
   save();
+  // the team gets the whole planning, so colleagues don't have to import it
+  try { if (localStorage.getItem('ws:team')) { const meC = R.candidates[I.me]; import('../cloud.js').then(c => c.client().then(() => c.pushTeamRoster(meC ? prettyName(meC.label) : '')).then(ok => ok && toast('Planificarea a fost trimisă echipei'))).catch(() => {}); } } catch { /* */ }
   const nCrew = Object.keys(crew).length;
   toast(`Gata — ${n} zile${nCrew ? ` · colegi în ${nCrew} ture` : ''}`);
   nav.go('cal');

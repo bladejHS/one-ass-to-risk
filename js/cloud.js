@@ -18,7 +18,7 @@ export async function client() {
   sb = createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: true, storageKey: 'ws:auth', detectSessionInUrl: true } });
   sb.auth.onAuthStateChange((_e, session) => { me = session?.user || null; emit({ type: 'auth' }); if (me) { subscribe(); syncUp().catch(() => {}); } });
   const { data } = await sb.auth.getSession(); me = data.session?.user || null;
-  if (me) { subscribe(); syncUp().catch(() => {}); }
+  if (me) { subscribe(); syncUp().catch(() => {}); startTeam().catch(() => {}); }
   return sb;
 }
 export const user = () => me;
@@ -63,10 +63,10 @@ export async function syncUp() {
     const { error } = await c.storage.from('avatars').upload(path, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '60' });
     if (!error) { avatar_url = `${c.storage.from('avatars').getPublicUrl(path).data.publicUrl}?v=${Date.now()}`; S.cloudFoto = hash(p.foto); save(); }
   }
-  const row = { id: me.id, display_name: display, grade: (p.grad || '').trim(), updated_at: new Date().toISOString() };
+  const row = { id: me.id, display_name: display, grade: (p.grad || '').trim(), phone: (p.telefon || '').trim().slice(0, 30), updated_at: new Date().toISOString() };
   if (avatar_url) row.avatar_url = avatar_url;
   const { data: cur } = await c.from('profiles').select('id, team_id').eq('id', me.id).maybeSingle();
-  if (cur) await c.from('profiles').update(row).eq('id', me.id); else await c.from('profiles').insert(row);
+  if (cur) await c.from('profiles').update(row).eq('id', me.id); else await c.from('profiles').upsert(row);
   await pushRoster(cur?.team_id ?? null);
   await applyAccepted();
 }
@@ -80,8 +80,9 @@ async function pushRoster(teamId) {
 }
 const hash = s => { let h = 0; for (let i = 0; i < s.length; i += 7) h = (h * 31 + s.charCodeAt(i)) | 0; return `${s.length}:${h}`; };
 
-export async function createTeam(name) { const c = await client(); const { data, error } = await c.rpc('create_team', { team_name: name }); if (error) throw error; await syncUp(); return data; }
-export async function joinTeam(code) { const c = await client(); const { data, error } = await c.rpc('join_team', { team_code: code }); if (error) throw error; await syncUp(); return data; }
+export async function createTeam(name) { const c = await client(); const { data, error } = await c.rpc('create_team', { team_name: name }); if (error) throw error; await syncUp(); await startTeam(); try { localStorage.setItem('ws:team', '1'); } catch { /* */ } return data; }
+export async function joinTeam(code) { const c = await client(); const { data, error } = await c.rpc('join_team', { team_code: code }); if (error) throw error; await syncUp(); await startTeam(); try { localStorage.setItem('ws:team', '1'); } catch { /* */ } return data; }
+export async function renameTeam(name) { const c = await client(); const { data, error } = await c.rpc('rename_team', { new_name: name }); if (error) throw error; return data; }
 export async function leaveTeam() { const c = await client(); const { error } = await c.rpc('leave_team'); if (error) throw error; }
 
 /** Team members with their shifts. */
@@ -125,3 +126,119 @@ function subscribe() {
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'swap_requests', filter: `from_user=eq.${me.id}` }, p => { emit({ type: 'answered', row: p.new }); applyAccepted().catch(() => {}); })
     .subscribe();
 }
+
+/* ═════════════ 2026-12-02: one planning for the whole team, patrol alarm, patrol location ═════════════ */
+const codeOf = id => typeById(id)?.code ?? null;
+/** The local shift type for a code from the team planning (made from the team's definition when missing). */
+function localType(code, defs) {
+  if (!code) return null;
+  let t = S.types.find(x => x.code === code);
+  if (!t) { const d = (defs || []).find(x => x.code === code); if (!d) return null; t = { id: 'T' + Math.random().toString(36).slice(2, 8), code: d.code, name: d.name || d.code, start: d.start || '', end: d.end || '', color: d.color || '#94A3B8', work: !!d.work }; S.types.push(t); }
+  return t.id;
+}
+/** After importing a planning: the whole table goes to the team, so colleagues don't have to import it. */
+export async function pushTeamRoster(myName) {
+  const c = await client(); if (!me) return false;
+  const prof = await myProfile(); if (!prof?.team_id) return false;
+  const people = {}; const days = new Set();
+  const mine = {}; for (const [k, id] of Object.entries(S.shifts)) { mine[k] = codeOf(id); days.add(k.slice(0, 7)); }
+  const name = (myName || prof.roster_name || prof.display_name || 'Eu').trim();
+  people[name] = mine;
+  for (const [nm, row] of Object.entries(S.roster || {})) { people[nm] = {}; for (const [k, id] of Object.entries(row)) people[nm][k] = codeOf(id); }
+  const types = S.types.map(t => ({ code: t.code, name: t.name, start: t.start || '', end: t.end || '', color: t.color, work: !!t.work }));
+  const { data: cur } = await c.from('team_rosters').select('data').eq('team_id', prof.team_id).maybeSingle();
+  // keep months that this upload doesn't cover
+  const old = cur?.data?.people || {};
+  for (const [nm, row] of Object.entries(old)) { people[nm] ||= {}; for (const [k, v] of Object.entries(row)) if (!days.has(k.slice(0, 7)) && people[nm][k] === undefined) people[nm][k] = v; }
+  const data = { types, people, months: [...new Set([...(cur?.data?.months || []), ...days])].sort() };
+  const { error } = await c.from('team_rosters').upsert({ team_id: prof.team_id, data, updated_by: me.id, updated_at: new Date().toISOString() });
+  if (error) throw error;
+  if (!prof.roster_name) await c.from('profiles').update({ roster_name: name }).eq('id', me.id);
+  return true;
+}
+/** Names in the team planning (to pick who I am). */
+export async function rosterNames() {
+  const c = await client(); const prof = await myProfile(); if (!prof?.team_id) return [];
+  const { data } = await c.from('team_rosters').select('data').eq('team_id', prof.team_id).maybeSingle();
+  return Object.keys(data?.data?.people || {}).sort((a, b) => a.localeCompare(b, 'ro'));
+}
+export async function setRosterName(name) { const c = await client(); await c.from('profiles').update({ roster_name: name }).eq('id', me.id); S.cloudRosterAt = null; save(); await pullTeamRoster(); }
+/** The team planning → my calendar (my row) and the colleagues' rows. */
+export async function pullTeamRoster() {
+  const c = await client(); if (!me) return false;
+  const prof = await myProfile(); if (!prof?.team_id) return false;
+  const { data } = await c.from('team_rosters').select('data, updated_at').eq('team_id', prof.team_id).maybeSingle();
+  if (!data?.data?.people) return false;
+  if (S.cloudRosterAt === data.updated_at && prof.roster_name === S.cloudName) return false;
+  const { people, types } = data.data; const myName = prof.roster_name;
+  if (myName && people[myName]) for (const [k, code] of Object.entries(people[myName])) { const id = localType(code, types); if (id) S.shifts[k] = id; else delete S.shifts[k]; }
+  S.roster = {};
+  for (const [nm, row] of Object.entries(people)) { if (nm === myName) continue; S.roster[nm] = {}; for (const [k, code] of Object.entries(row)) { const id = localType(code, types); if (id) S.roster[nm][k] = id; } }
+  S.cloudRosterAt = data.updated_at; S.cloudName = myName; save(); emit({ type: 'roster' }); return true;
+}
+
+// ── sleep mode, alarm, responses ──
+export async function setSleeping(on) { const c = await client(); await c.from('profiles').update({ sleeping: !!on }).eq('id', me.id); S.settings.sleeping = !!on; save(); }
+const here = () => new Promise(res => { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }), () => res(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 20000 }); });
+export async function sendAlarm(kind, note) {
+  const c = await client(); const prof = await myProfile(); if (!prof?.team_id) throw new Error('Intră întâi într-o echipă');
+  const pos = await here();
+  const { data, error } = await c.from('alarms').insert({ team_id: prof.team_id, from_user: me.id, kind: kind || 'Alarmă', note: note || '', lat: pos?.lat ?? null, lng: pos?.lng ?? null, acc: pos?.acc ?? null }).select().single();
+  if (error) throw error;
+  let push = null; try { const r = await c.functions.invoke('push', { body: { action: 'alarm', alarm_id: data.id } }); push = r.data; } catch { /* the in-app alarm still reaches whoever has the app open */ }
+  return { alarm: data, push, pos };
+}
+export async function activeAlarms() {
+  const c = await client(); const prof = await myProfile(); if (!prof?.team_id) return [];
+  const since = new Date(Date.now() - 6 * 3600e3).toISOString();
+  const { data } = await c.from('alarms').select('*').eq('team_id', prof.team_id).is('resolved_at', null).gte('created_at', since).order('created_at', { ascending: false });
+  const ids = (data || []).map(a => a.id);
+  const { data: resp } = ids.length ? await c.from('alarm_responses').select('*').in('alarm_id', ids) : { data: [] };
+  return (data || []).map(a => ({ ...a, responses: (resp || []).filter(r => r.alarm_id === a.id), mine: a.from_user === me.id }));
+}
+export async function respondAlarm(id, accept) { const c = await client(); const prof = await myProfile(); const { error } = await c.from('alarm_responses').upsert({ alarm_id: id, user_id: me.id, team_id: prof.team_id, accept }); if (error) throw error; }
+export async function resolveAlarm(id) { const c = await client(); await c.from('alarms').update({ resolved_at: new Date().toISOString() }).eq('id', id); }
+
+// ── location of the patrol (only while someone shares it; latest point only, expires) ──
+let watch = null, lastSent = 0;
+export const sharing = () => watch != null;
+export async function shareLocation(hours = 1) {
+  const c = await client(); const prof = await myProfile(); if (!prof?.team_id) throw new Error('Intră întâi într-o echipă');
+  if (!navigator.geolocation) throw new Error('Telefonul nu dă locația');
+  const until = new Date(Date.now() + hours * 3600e3).toISOString(); S.locUntil = until; save();
+  const send = async p => { if (Date.now() - lastSent < 15000) return; lastSent = Date.now(); if (new Date(S.locUntil) < new Date()) { stopLocation(); return; }
+    await c.from('locations').upsert({ user_id: me.id, team_id: prof.team_id, lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, updated_at: new Date().toISOString(), expires_at: S.locUntil }); };
+  if (watch != null) navigator.geolocation.clearWatch(watch);
+  watch = navigator.geolocation.watchPosition(p => send(p).catch(() => {}), () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
+}
+export async function stopLocation() { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; S.locUntil = null; save(); try { const c = await client(); await c.from('locations').delete().eq('user_id', me.id); } catch { /* */ } }
+export async function teamLocations() {
+  const c = await client(); const prof = await myProfile(); if (!prof?.team_id) return [];
+  const [{ data: locs }, { data: ps }] = await Promise.all([c.from('locations').select('*').eq('team_id', prof.team_id), c.from('profiles').select('id, display_name, avatar_url').eq('team_id', prof.team_id)]);
+  return (locs || []).map(l => ({ ...l, who: ps?.find(p => p.id === l.user_id) || {}, me: l.user_id === me.id }));
+}
+
+// ── push (alarm with the phone locked) ──
+const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, ch => ch.charCodeAt(0)); };
+export async function enablePush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('Pe iPhone: pune aplicația pe ecranul principal (Partajează → Adaugă pe ecranul principal) și deschide-o de acolo.');
+  const perm = await Notification.requestPermission(); if (perm !== 'granted') throw new Error('Ai refuzat notificările. Le pornești din Setări → Notificări → WorkShift.');
+  const c = await client(); const reg = await navigator.serviceWorker.ready;
+  const { data } = await c.functions.invoke('push', { method: 'GET' });
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(data.publicKey) });
+  const j = sub.toJSON(); const { error } = await c.from('push_subs').upsert({ endpoint: j.endpoint, user_id: me.id, sub: j });
+  if (error) throw error; S.settings.push = true; save();
+}
+export async function pushEnabled() { try { const reg = await navigator.serviceWorker?.ready; return !!(await reg?.pushManager?.getSubscription()); } catch { return false; } }
+
+// live: alarms, responses, team planning
+let chan2 = null;
+export function subscribeTeam(teamId) {
+  if (chan2 || !sb || !teamId) return;
+  chan2 = sb.channel('team-' + teamId)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'alarms', filter: `team_id=eq.${teamId}` }, p => { if (p.new.from_user !== me?.id) emit({ type: 'alarm', row: p.new }); })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'alarm_responses', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'alarm-response', row: p.new }))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'team_rosters', filter: `team_id=eq.${teamId}` }, () => pullTeamRoster().catch(() => {}))
+    .subscribe();
+}
+export async function startTeam() { const prof = await myProfile(); if (prof?.team_id) { subscribeTeam(prof.team_id); await pullTeamRoster().catch(() => {}); } return prof; }
