@@ -67,10 +67,16 @@ export async function syncUp() {
   if (avatar_url) row.avatar_url = avatar_url;
   const { data: cur } = await c.from('profiles').select('id, team_id').eq('id', me.id).maybeSingle();
   if (cur) await c.from('profiles').update(row).eq('id', me.id); else await c.from('profiles').insert(row);
+  await pushRoster(cur?.team_id ?? null);
+  await applyAccepted();
+}
+/** My shifts from yesterday to +75 days, for the team. */
+async function pushRoster(teamId) {
+  const c = await client(); if (!me) return;
+  if (teamId === undefined) { const { data } = await c.from('profiles').select('team_id').eq('id', me.id).maybeSingle(); teamId = data?.team_id ?? null; }
   const shifts = {}; const t0 = addDays(todayKey(), -1);
   for (let i = 0; i < 77; i++) { const k = addDays(t0, i); const t = typeById(S.shifts[k]); if (t) shifts[k] = { code: t.code, name: t.name, start: t.start || '', end: t.end || '', color: t.color, work: !!t.work }; }
-  await c.from('rosters').upsert({ user_id: me.id, team_id: cur?.team_id ?? null, shifts, updated_at: new Date().toISOString() });
-  await applyAccepted();
+  await c.from('rosters').upsert({ user_id: me.id, team_id: teamId, shifts, updated_at: new Date().toISOString() });
 }
 const hash = s => { let h = 0; for (let i = 0; i < s.length; i += 7) h = (h * 31 + s.charCodeAt(i)) | 0; return `${s.length}:${h}`; };
 
@@ -109,7 +115,7 @@ export async function applyAccepted() {
     if (t || !mine) { if (t) S.shifts[r.day] = t.id; else delete S.shifts[r.day]; audit(`Schimb de tură acceptat online: ${r.day}`); n++; }
     S.cloudApplied.push(r.id);
   }
-  if (n) { save(); emit({ type: 'applied', n }); }
+  if (n) { save(); emit({ type: 'applied', n }); await pushRoster(); }
 }
 
 function subscribe() {
