@@ -35,7 +35,8 @@ function precision(c) {
   items.push(['warn', 'Majorarea salariului lunar și reținerile le iau din ultimul fluturaș; dacă se schimbă, se schimbă și suma.']);
   if (!c.p.shifts) items.unshift(['warn', 'Nu ai ture în luna asta — încarcă planificarea ca să calculez orele de noapte și de weekend.']);
   if (c.p.sickDays) items.push(['warn', `Concediu medical: ${c.p.sickDays} ${c.p.sickDays === 1 ? 'zi' : 'zile'}. Am păstrat salariul de bază și drepturile fixe întregi (OG nr. 38/2003, art. 37 alin. (1): polițiștii în incapacitate temporară de muncă primesc salariile de bază și celelalte drepturi bănești avute). În zilele de CM nu ai ore de noapte sau de weekend. Dacă fluturașul arată altfel (ex. hrana redusă), scanează-l și ajustez.`]);
-  return `<section class="card precision"><div class="card-head"><h2>Cât de sigură e suma</h2></div>${items.map(([k, t]) => `<div class="pr-row ${k}"><span>${k === 'ok' ? '✓' : '!'}</span><p>${esc(t)}</p></div>`).join('')}</section>`;
+  const nOk = items.filter(x => x[0] === 'ok').length, nW = items.length - nOk;
+  return `<details class="card precision fold"><summary><h2>Cât de sigură e suma</h2><span class="pr-sum"><i class="ok">✓ ${nOk}</i>${nW ? `<i class="warn">! ${nW}</i>` : ''}</span></summary>${items.map(([k, t]) => `<div class="pr-row ${k}"><span>${k === 'ok' ? '✓' : '!'}</span><p>${esc(t)}</p></div>`).join('')}</details>`;
 }
 export function viewSalary() {
   ui.sm ||= cur(); const { y, m } = ui.sm; const c = calc(y, m);
@@ -63,17 +64,18 @@ export function viewSalary() {
       <div class="mc-split"><div><span>Rest de plată</span><b>${lei(c.net)}</b></div><div><span>Norme de hrană</span><b>${lei(c.hrana)}</b></div><div><span>Norma de echipare</span><b>${lei(c.echipare)}</b></div></div>
       <div class="mc-split"><div><span>Brut realizat</span><b>${lei(c.brutRealizat)}</b></div><div><span>Contribuții + impozit</span><b>${lei(c.cas + c.cass + c.impozit)}</b></div><div><span>Alte rețineri</span><b>${lei(c.retineri)}</b></div></div>
     </section>
+    ${slip ? '' : `<div class="scan-cta"><span>${ic('camera')} Ai fluturașul? Scanează-l și calculul devine exact.</span>${scanBtn}</div>`}
     ${realCard}
     ${precision(c)}
     <section class="card"><div class="card-head"><h2>Weekend și sărbători plătite în ${MONTHS[m]}</h2>${S.whPaid?.[mkey(y, m)] != null ? '<button class="link" data-act="whp-auto">Automat</button>' : '<span class="tag">automat</span>'}</div>
       <div class="ot-row"><button class="ot-step" data-act="whp" data-d="-1" aria-label="Minus o oră">−</button><div class="ot-val"><b>${fmtH(c.p.whPaid)}</b><span>din ${fmtH(c.p.wh)} h · max 60</span></div><button class="ot-step" data-act="whp" data-d="1" aria-label="Plus o oră">+</button>
       <div class="ot-quick">${[8, 12, 24].map(h => `<button data-act="whp" data-d="${h}">+${h} h</button>`).join('')}</div></div>
-      <p class="muted small">Calculez singur orele lucrate sâmbăta, duminica și în sărbători (din ture) și le plătesc cu 75%, până la 60 de ore pe lună — pe fluturaș apar ca „Maj. sâmb., dum., sărbători legale/libere neacordate 75%”. Ce trece de 60 h rămâne de recuperat cu timp liber.${c.owedHours > 0 ? ` Ai acum <b>${fmtH(c.owedHours)} h</b> de recuperat.` : ''} Dacă unitatea ți-a plătit alt număr de ore, corectează cu − / +.</p></section>
+      <details class="mini-fold"><summary>Cum funcționează</summary><p class="muted small">Calculez singur orele lucrate sâmbăta, duminica și în sărbători (din ture) și le plătesc cu 75%, până la 60 de ore pe lună — pe fluturaș apar ca „Maj. sâmb., dum., sărbători legale/libere neacordate 75%”. Ce trece de 60 h rămâne de recuperat cu timp liber.${c.owedHours > 0 ? ` Ai acum <b>${fmtH(c.owedHours)} h</b> de recuperat.` : ''} Dacă unitatea ți-a plătit alt număr de ore, corectează cu − / +.</p></details></section>
     <section class="card"><div class="card-head"><h2>Venituri</h2><b class="sum">${lei(c.brutRealizat)}</b></div><div class="accs">${c.comp.map((x, i) => acc(x, i)).join('')}</div></section>
     <section class="card"><div class="card-head"><h2>Rețineri</h2><b class="sum neg">− ${lei(c.cas + c.cass + c.impozit + c.retineri)}</b></div><div class="accs">${c.deductions.map((x, i) => acc(x, i, true)).join('')}</div></section>
     ${hist.length > 1 ? `<section class="card"><div class="card-head"><h2>Rest de plată pe luni</h2></div>${line(hist, { color: 'var(--gold)', fmt: v => lei(v) })}</section>` : ''}
-    <section class="card legal"><h2>Cum calculez</h2><p>${esc(c.ruleset.summary)} Rotunjesc fiecare sumă la leu, ca pe fluturaș.</p><div class="st-legend">${Object.entries(STATUS).map(([k, v]) => `<span class="st st-${k}">${v.label}</span>`).join('')}</div></section>
-    ${scanBtn}
+    <details class="card legal fold"><summary><h2>Cum calculez</h2></summary><p>${esc(c.ruleset.summary)} Rotunjesc fiecare sumă la leu, ca pe fluturaș.</p><div class="st-legend">${Object.entries(STATUS).map(([k, v]) => `<span class="st st-${k}">${v.label}</span>`).join('')}</div></details>
+    ${slip ? scanBtn : ''}
     <div class="btn-row three"><button class="btn ghost" data-act="edit-profile" data-sec="salariu">${ic('pencil')} Date</button><button class="btn ghost" data-act="exp" data-f="pdf" data-what="sal" data-busy="PDF">${ic('pdf')} PDF</button><button class="btn ghost" data-act="exp" data-f="xlsx" data-what="sal" data-busy="Excel">${ic('sheet')} Excel</button></div>`;
 }
 actions.smonth = el => { ui.sm = shiftMonth(ui.sm.y, ui.sm.m, +el.dataset.d); nav.refresh(+el.dataset.d); };
