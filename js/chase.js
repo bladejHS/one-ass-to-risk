@@ -107,6 +107,55 @@ function car(ctx, x, y, L, o) {
   ctx.restore();
 }
 
+/** The black intervention van (mascații), seen from the side, facing right: tall box, tinted glass, blue LED
+ *  strobes in the grille and above the windshield. No lettering. (x, y) = rear end at the road. */
+function van(ctx, x, y, L, o) {
+  const P = (u, v) => [x + u * L, y + v * L];
+  const sh = ctx.createRadialGradient(x + L / 2, y, 2, x + L / 2, y, L * .6);
+  sh.addColorStop(0, 'rgba(0,0,0,.8)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sh; ctx.fillRect(x - L * .1, y - L * .05, L * 1.2, L * .1);
+  ctx.beginPath();
+  [[.01, -.07], [0, -.44], [.025, -.47], [.74, -.47], [.79, -.45], [.87, -.32], [.96, -.27], [.995, -.22], [1, -.09], [.985, -.07]]
+    .forEach(([u, v], i) => { const [px, py] = P(u, v); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, y - L * .47, 0, y - L * .07);
+  g.addColorStop(0, '#4a5262'); g.addColorStop(.12, '#1a1e26'); g.addColorStop(.6, '#0c0e12'); g.addColorStop(1, '#030405');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(150,180,230,.45)'; ctx.lineWidth = Math.max(1, L * .006); ctx.stroke();
+  ctx.save(); ctx.clip();
+  ctx.strokeStyle = 'rgba(150,170,200,.28)'; ctx.lineWidth = Math.max(1, L * .005);
+  ctx.beginPath(); ctx.moveTo(...P(.02, -.26)); ctx.lineTo(...P(.97, -.255)); ctx.stroke();
+  if (o.wash) { ctx.fillStyle = o.wash; ctx.fillRect(x, y - L * .5, L, L * .5); }
+  ctx.restore();
+  // glass: cab window and a long tinted side window
+  const glass = (pts) => { ctx.beginPath(); pts.forEach(([u, v], i) => { const [px, py] = P(u, v); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.closePath(); ctx.fillStyle = '#05080e'; ctx.fill(); ctx.strokeStyle = 'rgba(120,150,200,.18)'; ctx.stroke(); };
+  glass([[.66, -.43], [.77, -.43], [.84, -.31], [.66, -.31]]);
+  glass([[.1, -.43], [.6, -.43], [.6, -.31], [.1, -.31]]);
+  ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(...P(.36, -.44)); ctx.lineTo(...P(.36, -.09)); ctx.moveTo(...P(.63, -.44)); ctx.lineTo(...P(.63, -.09)); ctx.stroke();
+  // lamps + blue strobes
+  ctx.fillStyle = `rgba(255,40,40,${o.brake ? 1 : .5})`; ctx.fillRect(...P(-.002, -.3), L * .018, L * .06);
+  ctx.fillStyle = '#fff6d8'; ctx.fillRect(...P(.985, -.2), L * .014, L * .035);
+  const on = o.strobe;
+  ctx.fillStyle = on ? '#4d9bff' : '#0d2450';
+  ctx.fillRect(...P(.97, -.15), L * .028, L * .018); ctx.fillRect(...P(.7, -.462), L * .1, L * .014);
+  if (on) {
+    for (const [u, v, r] of [[.99, -.14, .5], [.75, -.46, .7]]) {
+      const [gx, gy] = P(u, v); const gg = ctx.createRadialGradient(gx, gy, 1, gx, gy, L * r);
+      gg.addColorStop(0, 'rgba(90,160,255,.9)'); gg.addColorStop(.12, 'rgba(60,130,255,.3)'); gg.addColorStop(1, 'rgba(60,130,255,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(gx - L * r, gy - L * r, L * r * 2, L * r * 2); ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+  for (const u of [.17, .82]) {
+    const [cx, cy] = P(u, -.085); const r = L * .085;
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(cx, cy, r * 1.14, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#0b0d11'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#2b3038'; ctx.beginPath(); ctx.arc(cx, cy, r * .55, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#11151b'; ctx.lineWidth = Math.max(1.2, r * .12);
+    for (let k = 0; k < 6; k++) { const a = o.wheel + k * TAU / 6; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * r * .5, cy + Math.sin(a) * r * .5); ctx.stroke(); }
+  }
+}
+
 /** Headlight beam forward from the car's nose. */
 function beam(ctx, x, y, L, a) {
   const g = ctx.createLinearGradient(x, 0, x + L * 1.6, 0);
@@ -230,6 +279,15 @@ export function playChase(canvas, { onTitle } = {}) {
       const civXe = civX - (1 - enter) * W * .9, polXe = polX - (1 - enter) * W * 1.1;
       const wheel = dist / (L * .085);
       const bump = s => (v > 100 ? Math.sin(t / 60 + s) * 1.4 : 0);
+      // the black van comes in on the far lane while they brake and stops level with the sedan, boxing it in
+      if (t > T.brake - 300) {
+        const vk = ease((t - (T.brake - 300)) / (T.stop + 300 - (T.brake - 300)));
+        const VL = L * 1.05, vy = carY - L * .13;
+        const vx = -VL * 1.3 + (civX - L * .02 + VL * 1.3) * vk;
+        const vs = (t % 520) < 60 || ((t % 520) > 120 && (t % 520) < 180);
+        beam(ctx, vx + VL, vy, VL, .7);
+        van(ctx, vx, vy, VL, { wheel: dist / (VL * .085) + vk * 40, strobe: vs, brake: vk > .6, wash: lb.red ? 'rgba(255,40,40,.08)' : lb.blue ? 'rgba(40,110,255,.1)' : null });
+      }
       beam(ctx, polXe + L, carY, L, 1);
       beam(ctx, civXe + L, carY, L, 1);
       const washPol = lb.red ? 'rgba(255,40,40,.12)' : lb.blue ? 'rgba(40,110,255,.14)' : null;
