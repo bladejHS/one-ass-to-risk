@@ -295,7 +295,54 @@ function bubble(ctx, text, x, y, px, py, a, size) {
   ctx.restore();
 }
 
+/** Amadeus, who stands by the shop door every night: beanie, beard, long coat, paper cup held out. */
+function amadeus(ctx, x, y, h, tg) {
+  ctx.save(); ctx.lineCap = 'round';
+  const sway = Math.sin(tg / 500) * h * .015;
+  ctx.strokeStyle = '#3b3326'; ctx.lineWidth = h * .09;
+  ctx.beginPath(); ctx.moveTo(x - h * .04, y - h * .42); ctx.lineTo(x - h * .05, y); ctx.moveTo(x + h * .04, y - h * .42); ctx.lineTo(x + h * .05, y); ctx.stroke();
+  ctx.fillStyle = '#4a3f2e'; ctx.beginPath(); ctx.moveTo(x - h * .13 + sway, y - h * .8); ctx.lineTo(x + h * .12 + sway, y - h * .8); ctx.lineTo(x + h * .15, y - h * .25); ctx.lineTo(x - h * .16, y - h * .25); ctx.closePath(); ctx.fill(); // coat
+  ctx.strokeStyle = '#4a3f2e'; ctx.lineWidth = h * .065; ctx.beginPath(); ctx.moveTo(x + h * .08 + sway, y - h * .74); ctx.lineTo(x + h * .24, y - h * .58); ctx.stroke(); // arm out
+  ctx.fillStyle = '#e9e2d0'; ctx.beginPath(); ctx.moveTo(x + h * .23, y - h * .66); ctx.lineTo(x + h * .3, y - h * .66); ctx.lineTo(x + h * .29, y - h * .57); ctx.lineTo(x + h * .24, y - h * .57); ctx.closePath(); ctx.fill(); // cup
+  const hx = x + sway, hy = y - h * .88;
+  ctx.fillStyle = '#b98b6e'; ctx.beginPath(); ctx.arc(hx, hy, h * .07, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#6b6258'; ctx.beginPath(); ctx.ellipse(hx + h * .01, hy + h * .05, h * .06, h * .05, 0, 0, TAU); ctx.fill(); // beard
+  ctx.fillStyle = '#7a2b2b'; ctx.beginPath(); ctx.arc(hx, hy - h * .02, h * .075, Math.PI, 0); ctx.fill(); ctx.fillRect(hx - h * .08, hy - h * .025, h * .16, h * .025); // beanie
+  ctx.restore();
+}
+
+/** The shop on the corner: lit windows, a door and a sign with its name. */
+function shop(ctx, x, ground, w, h) {
+  ctx.fillStyle = '#11151d'; ctx.fillRect(x, ground - h, w, h);
+  const gl = ctx.createLinearGradient(0, ground - h * .72, 0, ground);
+  gl.addColorStop(0, 'rgba(255,244,220,.85)'); gl.addColorStop(1, 'rgba(255,230,190,.55)');
+  ctx.fillStyle = gl; ctx.fillRect(x + w * .06, ground - h * .7, w * .36, h * .62); ctx.fillRect(x + w * .6, ground - h * .7, w * .36, h * .62);
+  ctx.fillStyle = '#1b2230'; ctx.fillRect(x + w * .44, ground - h * .72, w * .14, h * .72); // door
+  ctx.fillStyle = 'rgba(255,240,210,.35)'; ctx.fillRect(x + w * .455, ground - h * .68, w * .11, h * .6);
+  // spill of shop light onto the pavement
+  const sp = ctx.createRadialGradient(x + w / 2, ground, 4, x + w / 2, ground, w * .7);
+  sp.addColorStop(0, 'rgba(255,230,180,.25)'); sp.addColorStop(1, 'rgba(255,230,180,0)');
+  ctx.fillStyle = sp; ctx.fillRect(x - w * .2, ground - h, w * 1.4, h * 1.2);
+  // sign
+  const sh = h * .2; ctx.fillStyle = '#f2f4f8'; ctx.fillRect(x + w * .08, ground - h - sh * .2, w * .84, sh);
+  ctx.save(); ctx.shadowColor = 'rgba(255,255,255,.8)'; ctx.shadowBlur = 14;
+  ctx.fillStyle = '#0B1B33'; ctx.font = `900 ${sh * .72}px 'Plus Jakarta Sans', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('PROFI', x + w / 2, ground - h - sh * .2 + sh / 2 + 1); ctx.restore();
+}
+
 function prologue(ctx, tg, W, H, L, carY, lb) {
+  // the PROFI shop behind the parked cars, and Amadeus by its door
+  const g0 = H * .66;
+  const sw = Math.min(W * .5, 300), sx = W - sw - W * .02;
+  shop(ctx, sx, g0 - 6, sw, H * .19);
+  const ax = sx - L * .12, ah = L * .72;
+  amadeus(ctx, ax, g0 - 4, ah, tg);
+  ctx.save(); ctx.font = `800 ${Math.max(11, L * .065)}px 'Plus Jakarta Sans', system-ui, sans-serif`; ctx.textAlign = 'center';
+  const tw = ctx.measureText('Amadeus').width + 14; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.roundRect(ax - tw / 2, g0 - 4 - ah * 1.12, tw, Math.max(18, L * .1), 9); ctx.fill();
+  ctx.fillStyle = '#E8B94F'; ctx.textBaseline = 'middle'; ctx.fillText('Amadeus', ax, g0 - 4 - ah * 1.12 + Math.max(18, L * .1) / 2 + 1); ctx.restore();
+  { const sz = Math.max(15, Math.min(22, L * .1)); const a = tg > 250 && tg < 1300 ? Math.min(1, (tg - 250) / 150, (1300 - tg) / 150) : 0;
+    if (a > 0) bubble(ctx, 'Ai un leu, tatiii?', ax - L * .2, g0 - 4 - ah * 1.2, ax + ah * .05, g0 - 4 - ah * 1.02, a, sz); }
+
   const Lc = L * .82, vy = carY - L * .13;
   const xs = [W * .04, W * .04 + Lc * 1.12, W * .04 + Lc * 2.24];
   // where the old man is
