@@ -481,7 +481,8 @@ export function playScene(canvas, name, { onTitle } = {}) {
     const frame = now => {
       if (stopped) return;
       if (!t0) t0 = now;
-      const t = now - t0;
+      // 2026-12-02, the user: "scrie repede, nu apuc să citesc" → the whole scene plays slower
+      const t = (now - t0) * .55;
       ctx.clearRect(0, 0, W, H);
       const sz = Math.max(14, Math.min(20, W * .042));
       draw(ctx, t, W, H, sz);

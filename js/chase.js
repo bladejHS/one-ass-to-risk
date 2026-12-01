@@ -419,7 +419,8 @@ export function playChase(canvas, { onTitle } = {}) {
     const frame = now => {
       if (stopped) return;
       if (!t0) { t0 = now; last = now; }
-      const tg = now - t0, pro = tg < PRO, t = tg - PRO, dt = Math.min(50, now - last) / 1000; last = now;
+      // slowed down so every line can be read (2026-12-02)
+      const SLOW = .6, tg = (now - t0) * SLOW, pro = tg < PRO, t = tg - PRO, dt = Math.min(50, now - last) / 1000 * SLOW; last = now;
       const v = pro ? 0 : speedAt(t); dist += v * dt;
       const L = Math.min(W * .42, 340, H * .5), ground = H * .66;
       const lb = pro ? (tg > 200 ? lights(tg) : { red: 0, blue: 0 }) : t > T.chase ? lights(t) : { red: 0, blue: 0 };
