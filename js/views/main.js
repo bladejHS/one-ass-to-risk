@@ -215,7 +215,7 @@ actions.calday = el => {
   // the cameos: someone from the left comments a CM day or a forțare
   if (typeById(S.shifts[k])?.id === 'CM' || /^CM$/i.test(typeById(S.shifts[k])?.code || '')) showCameo('cm');
   else if (isForced(k)) showCameo('force');
-  else { const t = typeById(S.shifts[k]); if (t?.work) { const dow = parseKey(k).getDay(); showCameo('me', { who: myName(), line: shiftLine(t.id, { weekend: dow === 0 || dow === 6, holiday: !!holidayName(k) }), tone: t.color }); } }
+  else { const t = typeById(S.shifts[k]); if (t?.work || ['L', 'CO', 'REC', 'CURS'].includes(t?.id)) { const dow = parseKey(k).getDay(); showCameo('me', { who: myName(), line: shiftLine(t.id, { weekend: dow === 0 || dow === 6, holiday: !!holidayName(k) }), tone: t.color }); } }
   ui.sel = k; $$('.cell.sel').forEach(c => c.classList.remove('sel')); el.classList.add('sel');
   const old = $('.day-sum-wrap'); const html = daySummary(k);
   if (old) old.outerHTML = html; else $('#cal').insertAdjacentHTML('afterend', html);
