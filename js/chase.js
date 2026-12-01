@@ -89,6 +89,10 @@ function car(ctx, x, y, L, o) {
   }
 
   // lamps
+  if (o.hazard) {
+    for (const [u, v] of [[0, -.15], [.985, -.13]]) { const [hx, hy] = P(u, v); const hg = ctx.createRadialGradient(hx, hy, 1, hx, hy, L * .2);
+      hg.addColorStop(0, 'rgba(255,170,40,.95)'); hg.addColorStop(.2, 'rgba(255,150,30,.35)'); hg.addColorStop(1, 'rgba(255,150,30,0)'); ctx.fillStyle = hg; ctx.fillRect(hx - L * .2, hy - L * .2, L * .4, L * .4); }
+  }
   const tail = o.brake ? 1 : .55;
   ctx.fillStyle = `rgba(255,40,40,${tail})`; ctx.fillRect(...P(-.002, -.19), L * .022, L * .04);
   ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.ellipse(...P(.99, -.165), L * .012, L * .02, 0, 0, TAU); ctx.fill();
@@ -247,6 +251,89 @@ function officer(ctx, x, y, h, phase, tx, ty, on) {
   ctx.fillStyle = 'rgba(230,240,255,.55)'; ctx.fillRect(x - h * .1, y - h * .62, h * .2, h * .025);
 }
 
+/* Prologue (2026-12-02, the user: "o mașină de poliție în spate cu girofar și un bătrân care aleargă și trage de
+   clanțele de la mașini, iar polițiștii din spate spun «Mai repede!» «Dă-i drumul acasă!»"). Static street, three
+   parked cars; the old man trots along and tries every door handle, the patrol rolls behind him with the lights on. */
+const PRO = 4300;
+const STOPS = [[300, 1000, 1450], [1450, 1900, 2350], [2350, 2800, 3250]]; // run from, reach handle, let go
+const PARKED = [['#5a1f24', '#2a0e11'], ['#3b4252', '#191c24'], ['#2c3e2a', '#121a11']];
+
+/** The old man: flat cap, white beard and hair, hunched, in a dark coat. pull = 0..1 (arm on the handle, leaning back). */
+function oldMan(ctx, x, y, h, run, pull, hx, hy) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const lean = pull ? -.12 - .06 * Math.sin(pull * 40) : .22;
+  const hipX = x, hipY = y - h * .45;
+  const shX = hipX + Math.sin(lean) * h * .32, shY = hipY - Math.cos(lean) * h * .32;
+  const sw = pull ? h * .05 : Math.sin(run) * h * .13;
+  ctx.strokeStyle = '#3d4352'; ctx.lineWidth = h * .085; // trousers
+  ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(hipX + sw * .5 + h * .02, y - h * .22); ctx.lineTo(hipX + sw, y); ctx.moveTo(hipX, hipY); ctx.lineTo(hipX - sw * .5 + h * .02, y - h * .22); ctx.lineTo(hipX - sw, y); ctx.stroke();
+  ctx.strokeStyle = '#0d0f12'; ctx.lineWidth = h * .1; ctx.beginPath(); ctx.moveTo(hipX + sw, y); ctx.lineTo(hipX + sw + h * .06, y); ctx.moveTo(hipX - sw, y); ctx.lineTo(hipX - sw + h * .06, y); ctx.stroke(); // shoes
+  ctx.strokeStyle = '#5b6680'; ctx.lineWidth = h * .16; // coat
+  ctx.beginPath(); ctx.moveTo(hipX, hipY + h * .04); ctx.lineTo(shX, shY); ctx.stroke();
+  // arms: one on the handle when pulling, both swinging when running
+  ctx.lineWidth = h * .06;
+  if (pull) { ctx.beginPath(); ctx.moveTo(shX, shY + h * .03); ctx.lineTo(hx, hy); ctx.stroke(); ctx.beginPath(); ctx.moveTo(shX, shY + h * .03); ctx.lineTo(shX - h * .12, shY - h * .06 + Math.sin(pull * 50) * h * .04); ctx.stroke(); }
+  else { const a = Math.sin(run) * h * .14; ctx.beginPath(); ctx.moveTo(shX, shY + h * .03); ctx.lineTo(shX + a, shY + h * .2); ctx.moveTo(shX, shY + h * .03); ctx.lineTo(shX - a, shY + h * .2); ctx.stroke(); }
+  // head: skin, white hair + beard, flat cap
+  const hdX = shX + Math.sin(lean) * h * .1, hdY = shY - h * .11;
+  ctx.fillStyle = '#c99a7c'; ctx.beginPath(); ctx.arc(hdX, hdY, h * .07, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#e8e8e8'; ctx.beginPath(); ctx.ellipse(hdX + h * .03, hdY + h * .05, h * .05, h * .045, 0, 0, TAU); ctx.fill(); // beard
+  ctx.beginPath(); ctx.arc(hdX - h * .045, hdY, h * .03, 0, TAU); ctx.fill(); // hair at the back
+  ctx.fillStyle = '#4a4f5a'; ctx.beginPath(); ctx.ellipse(hdX + h * .005, hdY - h * .05, h * .08, h * .035, -.1, Math.PI, 0); ctx.fill(); ctx.fillRect(hdX, hdY - h * .055, h * .1, h * .015); // cap + peak
+  ctx.restore();
+}
+
+/** A speech bubble with a tail pointing at (px, py). */
+function bubble(ctx, text, x, y, px, py, a, size) {
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.font = `800 ${size}px 'Plus Jakarta Sans', system-ui, sans-serif`;
+  const w = ctx.measureText(text).width + size * 1.4, h = size * 2;
+  const bx = Math.max(8, Math.min(x - w / 2, ctx.canvas.clientWidth - w - 8)), by = y - h;
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(bx, by, w, h, h / 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(Math.min(Math.max(px, bx + 18), bx + w - 18) - 8, by + h - 1); ctx.lineTo(px, py); ctx.lineTo(Math.min(Math.max(px, bx + 18), bx + w - 18) + 8, by + h - 1); ctx.fill();
+  ctx.fillStyle = '#0B1B33'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + size * .7, by + h / 2 + 1);
+  ctx.restore();
+}
+
+function prologue(ctx, tg, W, H, L, carY, lb) {
+  const Lc = L * .82, vy = carY - L * .13;
+  const xs = [W * .04, W * .04 + Lc * 1.12, W * .04 + Lc * 2.24];
+  // where the old man is
+  let ox = -L * .5, pull = 0, at = -1;
+  const handle = i => [xs[i] + Lc * .56, vy - Lc * .215];
+  if (tg >= STOPS[2][2]) ox = handle(2)[0] - L * .12 + (tg - STOPS[2][2]) / 1000 * W * .7;
+  else for (let i = 0; i < 3; i++) {
+    const [from, reach, go] = STOPS[i]; const hxp = handle(i)[0] - L * .12;
+    const prev = i ? handle(i - 1)[0] - L * .12 : -L * .5;
+    if (tg < from) { ox = prev; break; }
+    if (tg < reach) { ox = prev + (hxp - prev) * easeIO((tg - from) / (reach - from)); break; }
+    if (tg < go) { ox = hxp; pull = (tg - reach) / 1000 + .01; at = i; break; }
+  }
+  // the parked cars (the one being pulled rocks, the ones tried keep blinking)
+  xs.forEach((x, i) => {
+    const tried = tg > STOPS[i][1];
+    car(ctx, x, vy, Lc, { wheel: 0, bounce: at === i ? Math.sin(tg / 30) * 1.5 : 0, hazard: tried && (tg % 700) < 350, wash: lb.red ? 'rgba(255,40,40,.12)' : lb.blue ? 'rgba(40,110,255,.14)' : null });
+  });
+  const [hx, hy] = at >= 0 ? handle(at) : [0, 0];
+  oldMan(ctx, ox, carY - L * .04, L * .7, tg / 80, pull, hx, hy);
+  // the patrol rolls slowly behind him
+  const px = Math.min(ox - L * 1.25, W * .3) ;
+  car(ctx, px, carY + L * .05, L, { police: true, lb, wheel: tg / 120, bounce: 0 });
+  beam(ctx, px + L, carY + L * .05, L, 1);
+  if (lb.red || lb.blue) {
+    const [gx, gy] = [px + L * (lb.red ? .435 : .505), carY + L * .05 - L * .415];
+    const gg = ctx.createRadialGradient(gx, gy, 1, gx, gy, L * .9); const c = lb.red ? '255,60,60' : '70,140,255';
+    gg.addColorStop(0, `rgba(${c},.85)`); gg.addColorStop(.12, `rgba(${c},.35)`); gg.addColorStop(1, `rgba(${c},0)`);
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(gx - L, gy - L, L * 2, L * 2); ctx.globalCompositeOperation = 'source-over';
+  }
+  // what the patrol shouts
+  const sz = Math.max(15, Math.min(22, L * .1));
+  const say = (txt, a, b) => { if (tg < a || tg > b) return; const al = Math.min(1, (tg - a) / 150, (b - tg) / 150); const wx = px + L * .6, wy = carY + L * .05 - L * .36;
+    bubble(ctx, txt, wx + L * .25, wy - L * .25 - (1 - al) * 6, wx, wy, al, sz); };
+  say('Mai repede!', 1300, 2500);
+  say('Dă-i drumul acasă!', 2650, 4100);
+}
+
 export function playChase(canvas, { onTitle } = {}) {
   const ctx = canvas.getContext('2d');
   let W = 0, H = 0, raf = 0, stopped = false, titled = false;
@@ -263,10 +350,10 @@ export function playChase(canvas, { onTitle } = {}) {
     const frame = now => {
       if (stopped) return;
       if (!t0) { t0 = now; last = now; }
-      const t = now - t0, dt = Math.min(50, now - last) / 1000; last = now;
-      const v = speedAt(t); dist += v * dt;
+      const tg = now - t0, pro = tg < PRO, t = tg - PRO, dt = Math.min(50, now - last) / 1000; last = now;
+      const v = pro ? 0 : speedAt(t); dist += v * dt;
       const L = Math.min(W * .42, 340, H * .5), ground = H * .66;
-      const lb = t > T.chase ? lights(t) : { red: 0, blue: 0 };
+      const lb = pro ? (tg > 200 ? lights(tg) : { red: 0, blue: 0 }) : t > T.chase ? lights(t) : { red: 0, blue: 0 };
       const hit = t > T.stop - 120 && t < T.stop + 380 ? (1 - (t - T.stop + 120) / 500) * 7 : 0; // the stop lands hard
       const shake = (v > 200 ? (Math.random() - .5) * 1.6 : 0) + (Math.random() - .5) * hit;
       // positions first (the camera follows them)
@@ -282,7 +369,7 @@ export function playChase(canvas, { onTitle } = {}) {
       ctx.save(); ctx.translate((Math.random() - .5) * hit, shake);
       // camera: starts tight and low on the chase, pulls back to the whole street while they brake
       const z = 1 + .5 * (1 - easeIO(t / (T.brake + 900)));
-      if (z > 1.001) {
+      if (!pro && z > 1.001) {
         const fx = (polXe + civXe + L) / 2, fy = carY - L * .25, f = (z - 1) / .5;
         ctx.translate(fx + (W * .5 - fx) * f, fy + (H * .6 - fy) * f); ctx.scale(z, z); ctx.translate(-fx, -fy);
       }
@@ -340,6 +427,8 @@ export function playChase(canvas, { onTitle } = {}) {
         for (let i = 0; i < 14; i++) { const r = rng(i * 13 + (t / 90 | 0)); const sy = ground - H * .2 + r() * H * .45, sx = r() * W; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 60 + r() * 140, sy); ctx.stroke(); }
       }
 
+      if (pro) prologue(ctx, tg, W, H, L, carY, lb);
+      else {
       // braking: skid marks and tyre smoke behind both cars
       if (t > T.brake && t < T.stop + 200) {
         const len = Math.min(L * 1.6, v * .18);
@@ -411,13 +500,16 @@ export function playChase(canvas, { onTitle } = {}) {
         ctx.restore();
         heli(ctx, hx, hy, Math.min(L * .45, 110), t);
       }
+      }
       ctx.restore();
 
       // fade in from black, vignette
       const vg = ctx.createRadialGradient(W / 2, H * .55, Math.min(W, H) * .3, W / 2, H * .55, Math.max(W, H) * .8);
       vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.85)');
       ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-      if (t < 500) { ctx.fillStyle = `rgba(0,0,0,${1 - t / 500})`; ctx.fillRect(0, 0, W, H); }
+      if (tg < 500) { ctx.fillStyle = `rgba(0,0,0,${1 - tg / 500})`; ctx.fillRect(0, 0, W, H); }
+      // cut from the prologue to the chase: a quick dip to black
+      if (Math.abs(t) < 180) { ctx.fillStyle = `rgba(0,0,0,${1 - Math.abs(t) / 180})`; ctx.fillRect(0, 0, W, H); }
       // cinema bars during the chase, opening up for the title
       const bar = H * .085 * (1 - ease((t - T.title + 300) / 600));
       if (bar > .5) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar); }
