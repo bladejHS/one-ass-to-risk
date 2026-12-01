@@ -3,7 +3,7 @@
 // Each scene: playScene(canvas, draw, { onTitle }) → Promise, same title moment and skip as the chase.
 import { TAU, ease, easeIO, lights, bubble, officer } from './chase.js';
 
-const TITLE = 4700, END = 6800;
+const TITLE = 4700, END = 7800;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const fade = (t, a, b, f = 160) => (t < a || t > b ? 0 : Math.min(1, (t - a) / f, (b - t) / f));
 
@@ -38,6 +38,16 @@ function room(ctx, W, H, t, opt = {}) {
 }
 
 function head(ctx, x, y, r, skin = '#c99a7c') { ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+
+/** The second officer of the crew: plain standing pose (no flashlight), can jump with fright or wear a foil hat. */
+function partner(ctx, x, y, h, o = {}) {
+  ctx.save(); ctx.translate(0, -(o.jump || 0));
+  officer(ctx, x, y, h, o.walk || 0, x, y, false);
+  if (o.foil) { const fg = ctx.createLinearGradient(x - h * .1, 0, x + h * .1, 0); fg.addColorStop(0, '#8d95a3'); fg.addColorStop(.5, '#f4f7fb'); fg.addColorStop(1, '#7d8593');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(x - h * .1, y - h * .98); ctx.lineTo(x + h * .02, y - h * 1.2); ctx.lineTo(x + h * .13, y - h * .98); ctx.closePath(); ctx.fill(); }
+  if (o.hatOff) { ctx.fillStyle = '#03050a'; ctx.beginPath(); ctx.ellipse(x + h * .02, y - h * 1.08 - o.hatOff, h * .1, h * .03, .3, 0, TAU); ctx.fill(); }
+  ctx.restore();
+}
 
 /* ───────── scene 1: the priest and the haunted fridge ───────── */
 function priest(ctx, x, y, h, t) {
@@ -95,6 +105,9 @@ function sceneFridge(ctx, t, W, H, sz) {
   const [cx, cy] = priest(ctx, W * .3, floor, h, t);
   for (let i = 0; i < 6; i++) { const q = ((t / 1400) + i / 6) % 1; ctx.fillStyle = `rgba(200,205,215,${.25 * (1 - q)})`; ctx.beginPath(); ctx.arc(cx + Math.sin(q * 6 + i) * 10, cy - q * h * .5, 4 + q * 14, 0, TAU); ctx.fill(); }
   officer(ctx, W * .9, floor, h * .92, 0, fx + fw * .5, floor - fh * .5, t > 2000);
+  const jump = t > 3250 && t < 3750 ? Math.sin((t - 3250) / 500 * Math.PI) * h * .25 : 0;
+  partner(ctx, W * .08, floor, h * .9, { jump, hatOff: t > 3250 && t < 4200 ? Math.min(h * .4, (t - 3250) / 2) : 0 });
+  bubble(ctx, 'Mamăăă!', W * .12, floor - h * 1.05 - jump, W * .08, floor - h * .95 - jump, fade(t, 3300, 4100), sz);
   // the ghost: peeks out, then flies off through the ceiling
   if (t > 3100) {
     const fly = ease((t - 4000) / 700);
@@ -105,7 +118,7 @@ function sceneFridge(ctx, t, W, H, sz) {
       ctx.save(); ctx.globalAlpha = ga; ctx.font = `800 ${sz * .7}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#9CFFC0'; ctx.fillText('Poltergeist', gx, gy + h * .36); ctx.restore(); }
   }
   bubble(ctx, 'Doamne, alungă duhul din frigider!', W * .32, floor - h * 1.12, W * .3, floor - h * .98, fade(t, 500, 2600), sz);
-  bubble(ctx, 'Noi ce trecem în proces-verbal?', W * .6, floor - h * 1.25, W * .88, floor - h * 1.02, fade(t, 4150, 6600), sz);
+  bubble(ctx, 'Noi ce trecem în proces-verbal?', W * .6, floor - h * 1.25, W * .88, floor - h * 1.02, fade(t, 4150, 7600), sz);
 }
 
 /* ───────── scene 2: "the neighbour irradiates me" ───────── */
@@ -139,9 +152,11 @@ function sceneRadiation(ctx, t, W, H, sz) {
   for (let i = 0; i < 4; i++) { const q = ((t / 900) + i / 4) % 1; ctx.strokeStyle = `rgba(120,200,255,${.6 * (1 - q)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(dx, dy, h * (.1 + q * 1.2), -.5, .5); ctx.stroke(); }
   lady(ctx, W * .55, floor, h, t);
   officer(ctx, W * .86, floor, h * .92, 0, dx, dy, t > 2600);
+  { const k = ease((t - 4300) / 700); if (k > 0) partner(ctx, W * 1.12 - W * .16 * k, floor, h * .9, { walk: k < 1 ? t / 90 : 0, foil: true });
+    bubble(ctx, 'Eu zic să nu riscăm.', W * .8, floor - h * 1.32, W * .95, floor - h * 1.05, fade(t, 5500, 7600), sz); }
   bubble(ctx, 'Mă iradiază vecinul cu aparatul!', W * .52, floor - h * 1.25, W * .55, floor - h * 1.12, fade(t, 400, 2500), sz);
   bubble(ctx, 'Doamnă, e routerul de internet.', W * .62, floor - h * 1.12, W * .86, floor - h * .98, fade(t, 2700, 4100), sz);
-  bubble(ctx, 'Atunci de ce-mi bâzâie plombele?!', W * .5, floor - h * 1.3, W * .55, floor - h * 1.12, fade(t, 4250, 6600), sz);
+  bubble(ctx, 'Atunci de ce-mi bâzâie plombele?!', W * .5, floor - h * 1.3, W * .55, floor - h * 1.12, fade(t, 4250, 5400), sz);
 }
 
 /* ───────── scene 3: the fight with mum and the call to 112 ───────── */
@@ -183,13 +198,16 @@ function sceneCall(ctx, t, W, H, sz) {
   bubble(ctx, 'Nu pleci până nu mănânci ciorba!', W * .62, floor - h * 1.3, W * .72, floor - h * .98, fade(t, 1100, 2300), sz);
   // the call
   if (calling) {
-    const a = fade(t, 2300, 6600);
+    const a = fade(t, 2300, 7600);
     ctx.save(); ctx.globalAlpha = a; const bx = W * .28 + h * .18, by = floor - h * 1.02;
     ctx.fillStyle = '#0B1B33'; ctx.beginPath(); ctx.roundRect(bx, by, 92, 40, 12); ctx.fill(); ctx.strokeStyle = '#4D94FF'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.font = `900 ${22}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('112', bx + 46, by + 21); ctx.restore();
   }
   bubble(ctx, 'Alo, 112? Mă ceartă mama!', W * .4, floor - h * 1.2, W * .4, floor - h * 1.04, fade(t, 2500, 3900), sz);
-  bubble(ctx, 'Am trimis patrula... pentru ciorbă.', W * .5, floor - h * 1.2, W * .4, floor - h * 1.04, fade(t, 4100, 6600), sz);
+  { const k = ease((t - 4100) / 900);
+    if (k > 0) { officer(ctx, W * 1.15 - W * .2 * k, floor, h * .92, k < 1 ? t / 90 : 0, 0, 0, false); partner(ctx, W * 1.35 - W * .24 * k, floor, h * .9, { walk: k < 1 ? t / 85 : 0 }); }
+    bubble(ctx, 'Doamnă, ne dați și nouă o ciorbă?', W * .62, floor - h * 1.3, W * .92, floor - h * 1.0, fade(t, 5000, 7600), sz);
+    bubble(ctx, 'Am venit. Cine-i agresorul?', W * .55, floor - h * 1.3, W * .95, floor - h * 1.0, fade(t, 4300, 4950), sz); }
 }
 
 export const SCENES = { fridge: sceneFridge, radiation: sceneRadiation, call: sceneCall };

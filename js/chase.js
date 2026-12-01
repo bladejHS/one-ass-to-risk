@@ -533,6 +533,9 @@ export function playChase(canvas, { onTitle } = {}) {
         const w = easeIO((t - T.walk) / 1300);
         const ox = polXe + L * .9 + (civXe + L * .38 - (polXe + L * .9)) * w;
         officer(ctx, ox, carY + 2, L * .52, (t - T.walk) / 110 * (w < 1 ? 1 : 0), civXe + L * .55, carY - L * .3, true);
+        const sz = Math.max(15, Math.min(22, L * .1));
+        const fa = t < 5600 ? 0 : Math.min(1, (t - 5600) / 160, (T.end - t) / 160);
+        bubble(ctx, 'Bună seara! Știți de ce v-am oprit? Nici noi.', ox, carY - L * .62, ox + L * .05, carY - L * .5, fa, sz);
       }
       // the helicopter comes in from the right with its searchlight, sweeps the chase, then locks on the car
       if (t > 1300) {
