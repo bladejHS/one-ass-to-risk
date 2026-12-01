@@ -649,3 +649,21 @@ button.person { width: 100%; text-align: left; cursor: pointer; position: relati
 .cr-n { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .cr-n span { padding: 4px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 700; color: var(--text); background: color-mix(in srgb, var(--c) 14%, var(--surface2)); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
 .cr-n span.me { color: #fff; background: color-mix(in srgb, var(--c) 70%, #000); border-color: var(--c); box-shadow: 0 0 14px -4px var(--c); }
+
+/* calendar v3 (2026-12-02): next shift with countdown, month watermark, live today ring, back-to-today, hints */
+.chh-mark { position: absolute; right: -6px; bottom: -16px; font-size: 58px; font-weight: 800; letter-spacing: -.04em; line-height: 1; color: transparent; -webkit-text-stroke: 1px rgba(112, 169, 255, .11); pointer-events: none; white-space: nowrap; }
+.chh-next { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 14px; padding: 10px 12px; border-radius: 14px; text-align: left; color: #fff; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 34%, transparent), rgba(255, 255, 255, .04)); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); animation: in-up .5s var(--ease) both; }
+.cn-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 0 var(--c); animation: cn-pulse 1.8s ease-out infinite; }
+@keyframes cn-pulse { 70% { box-shadow: 0 0 0 9px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.cn-l { flex: 1; min-width: 0; display: grid; } .cn-l small, .cn-r small { font-size: 10.5px; font-weight: 700; color: rgba(255, 255, 255, .6); } .cn-l b { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cn-r { flex: none; display: grid; text-align: right; } .cn-r b { font-size: 15px; font-weight: 800; color: color-mix(in srgb, var(--c) 45%, #fff); font-variant-numeric: tabular-nums; }
+.cal-today { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -2px auto 10px; padding: 7px 14px; border-radius: 99px; font-size: 13px; font-weight: 800; color: #fff; background: var(--blue); box-shadow: 0 8px 20px -8px var(--blue); animation: in-up .35s var(--ease) both; }
+.cal-today .ic { width: 15px; height: 15px; }
+.dow span.on { color: var(--accent); position: relative; } .dow span.on::after { content: ''; position: absolute; left: 50%; bottom: -4px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+.cell.is-today { isolation: isolate; }
+.cell.is-today::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit; padding: 2px; background: conic-gradient(from var(--ta, 0deg), #4D94FF, #E8B94F, #4D94FF 40%, transparent 60%, #4D94FF); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: today-spin 3s linear infinite; }
+@property --ta { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes today-spin { to { --ta: 360deg; } }
+.cell.sel { box-shadow: 0 0 0 2px var(--text), 0 12px 24px -10px color-mix(in srgb, var(--c, #4D94FF) 90%, transparent); z-index: 1; }
+.cal-hint { margin: 10px 4px 0; text-align: center; font-size: 11.5px; font-weight: 600; color: var(--text3); }
+@media (prefers-reduced-motion: reduce) { .cell.is-today::after, .cn-dot { animation: none !important; } }

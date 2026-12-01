@@ -10,7 +10,7 @@ const ease = t => 1 - Math.pow(1 - clamp(t), 3);
 const easeIO = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
 
 // timeline (ms)
-export const T = { chase: 300, brake: 2500, stop: 3900, walk: 4200, title: 4000, door: 4300, team: 4550, end: 7200 };
+export const T = { chase: 300, brake: 2500, stop: 3900, walk: 4200, title: 4000, door: 4300, team: 4550, end: 7600 };
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
@@ -194,6 +194,25 @@ function swat(ctx, x, y, h, phase, rim) {
   ctx.restore();
 }
 
+/** Police helicopter: dark silhouette, rotor blur, blinking lights. (x, y) = body centre. */
+function heli(ctx, x, y, s, t) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-.06);
+  ctx.fillStyle = '#05070b'; ctx.strokeStyle = 'rgba(120,160,220,.35)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(0, 0, s * .5, s * .2, 0, 0, TAU); ctx.fill(); ctx.stroke();       // body
+  ctx.beginPath(); ctx.moveTo(-s * .4, -s * .04); ctx.lineTo(-s * 1.1, -s * .08); ctx.lineTo(-s * 1.1, s * .02); ctx.lineTo(-s * .4, s * .08); ctx.fill(); // tail boom
+  ctx.beginPath(); ctx.moveTo(-s * 1.12, -s * .2); ctx.lineTo(-s * 1.02, -s * .08); ctx.lineTo(-s * 1.08, s * .02); ctx.fill(); // fin
+  ctx.fillStyle = 'rgba(80,130,200,.35)'; ctx.beginPath(); ctx.ellipse(s * .26, -s * .02, s * .2, s * .12, 0, 0, TAU); ctx.fill(); // canopy
+  ctx.strokeStyle = '#05070b'; ctx.lineWidth = s * .03;
+  ctx.beginPath(); ctx.moveTo(-s * .3, s * .3); ctx.lineTo(s * .35, s * .3); ctx.moveTo(-s * .15, s * .18); ctx.lineTo(-s * .2, s * .3); ctx.moveTo(s * .2, s * .18); ctx.lineTo(s * .25, s * .3); ctx.stroke(); // skids
+  ctx.fillStyle = '#05070b'; ctx.fillRect(-s * .03, -s * .3, s * .06, s * .12);                   // mast
+  const a = .25 + .2 * Math.abs(Math.sin(t / 25));
+  ctx.fillStyle = `rgba(170,190,220,${a})`; ctx.beginPath(); ctx.ellipse(0, -s * .3, s * .95, s * .03, 0, 0, TAU); ctx.fill(); // rotor blur
+  ctx.strokeStyle = `rgba(170,190,220,${a})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(-s * 1.1, -s * .05, s * .14, 0, TAU); ctx.stroke(); // tail rotor
+  if ((t % 900) < 90) { ctx.fillStyle = '#ff3030'; ctx.beginPath(); ctx.arc(-s * 1.08, -s * .19, 2.5, 0, TAU); ctx.fill(); }
+  if ((t % 1200) < 60) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, s * .2, 3, 0, TAU); ctx.fill(); }
+  ctx.restore();
+}
+
 /** Headlight beam forward from the car's nose. */
 function beam(ctx, x, y, L, a) {
   const g = ctx.createLinearGradient(x, 0, x + L * 1.6, 0);
@@ -235,7 +254,7 @@ export function playChase(canvas, { onTitle } = {}) {
   fit(); addEventListener('resize', fit);
   const far = makeSkyline(7, 1400, 60, 190, 50, 120), near = makeSkyline(21, 1800, 40, 140, 70, 160);
   const stars = Array.from({ length: 70 }, (_, i) => { const r = rng(i * 97 + 3); return [r(), r() * .5, r()]; });
-  let dist = 0, last = 0, t0 = 0;
+  let dist = 0, last = 0, t0 = 0; const smoke = [];
   const speedAt = t => t < T.brake ? 1500 : 1500 * (1 - ease((t - T.brake) / (T.stop - T.brake)));
 
   return new Promise(resolve => {
@@ -248,9 +267,25 @@ export function playChase(canvas, { onTitle } = {}) {
       const v = speedAt(t); dist += v * dt;
       const L = Math.min(W * .42, 340, H * .5), ground = H * .66;
       const lb = t > T.chase ? lights(t) : { red: 0, blue: 0 };
-      const shake = v > 200 ? (Math.random() - .5) * 1.6 : 0;
+      const hit = t > T.stop - 120 && t < T.stop + 380 ? (1 - (t - T.stop + 120) / 500) * 7 : 0; // the stop lands hard
+      const shake = (v > 200 ? (Math.random() - .5) * 1.6 : 0) + (Math.random() - .5) * hit;
+      // positions first (the camera follows them)
+      const carY = ground + (H - ground) * .3;
+      const k = ease((t - T.brake) / (T.stop - T.brake));
+      const wob = 1 - k;
+      const civX = (W * .52 + Math.sin(t / 380) * W * .07 * wob) * (1 - k) + (W - L * 1.08) * k;
+      const polTarget = civX - L * 1.2;
+      const polX = (Math.min(W * .06, W - L * 2.45) + Math.sin(t / 470 + 1.3) * W * .05) * (1 - k) + polTarget * k;
+      const enter = ease(t / 700);
+      const civXe = civX - (1 - enter) * W * .9, polXe = polX - (1 - enter) * W * 1.1;
 
-      ctx.save(); ctx.translate(0, shake);
+      ctx.save(); ctx.translate((Math.random() - .5) * hit, shake);
+      // camera: starts tight and low on the chase, pulls back to the whole street while they brake
+      const z = 1 + .5 * (1 - easeIO(t / (T.brake + 900)));
+      if (z > 1.001) {
+        const fx = (polXe + civXe + L) / 2, fy = carY - L * .25, f = (z - 1) / .5;
+        ctx.translate(fx + (W * .5 - fx) * f, fy + (H * .6 - fy) * f); ctx.scale(z, z); ctx.translate(-fx, -fy);
+      }
       // sky: black, a little deep blue at the horizon
       const sky = ctx.createLinearGradient(0, 0, 0, ground);
       sky.addColorStop(0, '#000'); sky.addColorStop(1, '#040a17');
@@ -305,16 +340,20 @@ export function playChase(canvas, { onTitle } = {}) {
         for (let i = 0; i < 14; i++) { const r = rng(i * 13 + (t / 90 | 0)); const sy = ground - H * .2 + r() * H * .45, sx = r() * W; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 60 + r() * 140, sy); ctx.stroke(); }
       }
 
-      // cars: the sedan in front, the patrol behind. While chasing they weave; when braking the sedan pulls
-      // over and the patrol closes up behind it.
-      const carY = ground + (H - ground) * .3;
-      const k = ease((t - T.brake) / (T.stop - T.brake));
-      const wob = 1 - k;
-      const civX = (W * .52 + Math.sin(t / 420) * W * .05 * wob) * (1 - k) + (W - L * 1.08) * k + 0;
-      const polTarget = civX - L * 1.2;
-      const polX = (Math.min(W * .06, W - L * 2.45) + Math.sin(t / 530 + 1.3) * W * .03) * (1 - k) + polTarget * k;
-      const enter = ease(t / 700); // cars drive in from the left at the start
-      const civXe = civX - (1 - enter) * W * .9, polXe = polX - (1 - enter) * W * 1.1;
+      // braking: skid marks and tyre smoke behind both cars
+      if (t > T.brake && t < T.stop + 200) {
+        const len = Math.min(L * 1.6, v * .18);
+        ctx.fillStyle = 'rgba(0,0,0,.55)';
+        for (const cx of [civXe, polXe]) for (const u of [.2, .8]) ctx.fillRect(cx + u * L - len, carY - 2, len, 3);
+        for (const cx of [civXe, polXe]) if (Math.random() < .9) smoke.push({ x: cx + L * .2, y: carY - L * .05, vx: -40 - Math.random() * 60, vy: -20 - Math.random() * 30, r: L * .06, life: 1 });
+      }
+      for (let i = smoke.length - 1; i >= 0; i--) {
+        const p = smoke[i]; p.x += (p.vx - v) * dt; p.y += p.vy * dt; p.r += L * .25 * dt; p.life -= dt * .8;
+        if (p.life <= 0) { smoke.splice(i, 1); continue; }
+        const sg = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.r);
+        sg.addColorStop(0, `rgba(160,170,185,${.28 * p.life})`); sg.addColorStop(1, 'rgba(160,170,185,0)');
+        ctx.fillStyle = sg; ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+      }
       const wheel = dist / (L * .085);
       const bump = s => (v > 100 ? Math.sin(t / 60 + s) * 1.4 : 0);
       // the black van comes in on the far lane while they brake and stops level with the sedan, boxing it in
@@ -353,6 +392,25 @@ export function playChase(canvas, { onTitle } = {}) {
         const ox = polXe + L * .9 + (civXe + L * .38 - (polXe + L * .9)) * w;
         officer(ctx, ox, carY + 2, L * .52, (t - T.walk) / 110 * (w < 1 ? 1 : 0), civXe + L * .55, carY - L * .3, true);
       }
+      // the helicopter comes in from the right with its searchlight, sweeps the chase, then locks on the car
+      if (t > 1300) {
+        const hk = ease((t - 1300) / 1500);
+        const hx = W * 1.25 - (W * 1.25 - W * .74) * hk + Math.sin(t / 900) * 6, hy = H * .2 + Math.sin(t / 650) * 5;
+        const lock = ease((t - T.stop) / 600);
+        const tx = (civXe + L * .5 + Math.sin(t / 300) * L * .6) * (1 - lock) + (civXe + L * .5) * lock, ty = carY - L * .05;
+        const ang = Math.atan2(ty - hy, tx - hx), d = Math.hypot(tx - hx, ty - hy), spread = L * (.35 + .1 * lock);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const cg = ctx.createLinearGradient(hx, hy, tx, ty);
+        cg.addColorStop(0, 'rgba(220,235,255,.32)'); cg.addColorStop(1, 'rgba(220,235,255,.1)');
+        ctx.fillStyle = cg; ctx.beginPath();
+        const nx = Math.cos(ang + Math.PI / 2), ny = Math.sin(ang + Math.PI / 2);
+        ctx.moveTo(hx + nx * 3, hy + ny * 3); ctx.lineTo(tx + nx * spread, ty + ny * spread * .3); ctx.lineTo(tx - nx * spread, ty - ny * spread * .3); ctx.lineTo(hx - nx * 3, hy - ny * 3); ctx.fill();
+        const pg = ctx.createRadialGradient(tx, ty, 2, tx, ty, spread * 1.3);
+        pg.addColorStop(0, `rgba(235,242,255,${.3 + .2 * lock})`); pg.addColorStop(1, 'rgba(235,242,255,0)');
+        ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(tx, ty, spread * 1.3, spread * .5, 0, 0, TAU); ctx.fill();
+        ctx.restore();
+        heli(ctx, hx, hy, Math.min(L * .45, 110), t);
+      }
       ctx.restore();
 
       // fade in from black, vignette
@@ -360,6 +418,16 @@ export function playChase(canvas, { onTitle } = {}) {
       vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.85)');
       ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
       if (t < 500) { ctx.fillStyle = `rgba(0,0,0,${1 - t / 500})`; ctx.fillRect(0, 0, W, H); }
+      // cinema bars during the chase, opening up for the title
+      const bar = H * .085 * (1 - ease((t - T.title + 300) / 600));
+      if (bar > .5) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar); }
+      // the title lands: a flash and a blue shock ring
+      if (t > T.title && t < T.title + 900) {
+        const q = (t - T.title) / 900;
+        if (q < .3) { ctx.fillStyle = `rgba(200,220,255,${.3 * (1 - q / .3)})`; ctx.fillRect(0, 0, W, H); }
+        ctx.strokeStyle = `rgba(77,148,255,${.8 * (1 - q)})`; ctx.lineWidth = 3 * (1 - q) + .5;
+        ctx.beginPath(); ctx.ellipse(W / 2, H * .13 + 90, 40 + q * W * .7, (40 + q * W * .7) * .45, 0, 0, TAU); ctx.stroke();
+      }
 
       if (!titled && t > T.title) { titled = true; onTitle?.(); }
       if (t >= T.end) { finish(); return; }

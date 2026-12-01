@@ -112,9 +112,12 @@ function calMonth(y, m) {
   }
   const p = pontaj(y, m);
   const sel = ui.sel && ui.sel.startsWith(key(y, m, 1).slice(0, 7)) ? ui.sel : (tk.startsWith(key(y, m, 1).slice(0, 7)) ? tk : null);
+  const away = !tk.startsWith(key(y, m, 1).slice(0, 7));
   return `${monthNav(y, m, 'calmonth')}
+    ${away ? `<button class="cal-today" data-act="caltoday">${ic('today')} Înapoi la azi</button>` : ''}
     ${calHero(y, m, p)}
-    <div class="cal" id="cal"><div class="dow">${DOW_MON.map(d => `<span>${d}</span>`).join('')}</div><div class="grid">${cells.join('')}</div></div>
+    <div class="cal" id="cal"><div class="dow">${DOW_MON.map((d, i) => `<span class="${!away && monIndex(new Date()) === i ? 'on' : ''}">${d}</span>`).join('')}</div><div class="grid">${cells.join('')}</div></div>
+    <p class="cal-hint">Atinge o zi ca să vezi cine e pe schimburi · atinge-o din nou ca s-o deschizi · glisează pentru altă lună</p>
     ${sel ? daySummary(sel) : ''}
     <section class="card"><div class="card-head"><h2>Legendă</h2><button class="chip-btn ${ui.paint != null ? 'on' : ''}" data-act="paint">${ic('brush')} ${ui.paint != null ? 'Gata' : 'Editare rapidă'}</button></div>
       ${ui.paint != null ? '<p class="muted small">Alege tipul și atinge zilele din calendar.</p>' : ''}
@@ -131,8 +134,16 @@ function calHero(y, m, p) {
     return `<i class="${k === tk ? 'now' : ''}" style="--c:${t ? t.color : 'var(--surface3)'};--j:${i}"></i>`; }).join('');
   const st = (icon, v, l, cls = '', fmt = '') => `<div class="chs ${cls}"><span class="chs-ic">${ic(icon)}</span><b ${fmt ? `data-count="${v}" data-fmt="${fmt}"` : `data-count="${v}"`}>0</b><small>${l}</small></div>`;
   const C = 2 * Math.PI * 52;
+  // the next shift, from now on (also from another month), with a live countdown (data-left, ticked by app.js)
+  let nx = null; const now = Date.now();
+  for (let i = -1; i < 62 && !nx; i++) { const kk = addDays(tk, i); const sp = spanOf(kk); if (sp && sp.t.work && sp.e.getTime() > now) nx = { k: kk, sp }; }
+  const next = nx ? `<button class="chh-next" data-act="calgo" data-k="${nx.k}" style="--c:${nx.sp.t.color}">
+      <span class="cn-dot"></span><span class="cn-l"><small>${nx.sp.s.getTime() <= now ? 'Ești în tură acum' : 'Următoarea tură'}</small><b>${esc(nx.sp.t.name)} · ${relDay(nx.k)}${relDay(nx.k) === 'Azi' || relDay(nx.k) === 'Mâine' ? '' : ` ${dShort(nx.k)}`}, ${String(nx.sp.s.getHours()).padStart(2, '0')}:${String(nx.sp.s.getMinutes()).padStart(2, '0')}</b></span>
+      <span class="cn-r"><small>${nx.sp.s.getTime() <= now ? 'se termină în' : 'începe în'}</small><b data-left="${nx.sp.s.getTime() <= now ? nx.sp.e.getTime() : nx.sp.s.getTime()}">${dur((nx.sp.s.getTime() <= now ? nx.sp.e.getTime() : nx.sp.s.getTime()) - now)}</b></span></button>` : '';
   return `<section class="cal-hero">
+    <div class="chh-mark" aria-hidden="true">${MONTHS[m].toUpperCase()}</div>
     <div class="chh-glow" aria-hidden="true"></div>
+    ${next}
     <div class="chh-top">
       <div class="chh-ring"><svg viewBox="0 0 120 120"><defs><linearGradient id="chg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#70A9FF"/><stop offset="1" stop-color="#E8B94F"/></linearGradient></defs>
         <circle cx="60" cy="60" r="52" class="tr"/><circle cx="60" cy="60" r="52" class="pr" style="--C:${C};--off:${C * (1 - pct)}" transform="rotate(-90 60 60)"/></svg>
@@ -187,6 +198,8 @@ function calDay() {
     ${shiftCard(k)}${crewHTML(k)}<section class="card"><div class="card-head"><h2>Task-uri</h2></div>${tasksHTML(k)}</section>`;
 }
 
+actions.caltoday = () => { ui.cal = curYM(); ui.sel = todayKey(); nav.refresh(0); };
+actions.calgo = el => nav.go(`tura/${el.dataset.k}`);
 actions.calview = el => { ui.calView = el.dataset.v; nav.refresh(0); };
 actions.calmonth = el => { const d = +el.dataset.d; ui.cal = shiftMonth(ui.cal.y, ui.cal.m, d); nav.refresh(d); };
 actions.calweek = el => { const cur = ui.sel && ui.cal && ui.sel.startsWith(key(ui.cal.y, ui.cal.m, 1).slice(0, 7)) ? ui.sel : (ui.cal && !todayKey().startsWith(key(ui.cal.y, ui.cal.m, 1).slice(0, 7)) ? key(ui.cal.y, ui.cal.m, 1) : todayKey()); ui.sel = addDays(cur, +el.dataset.d); const d = parseKey(ui.sel); ui.cal = { y: d.getFullYear(), m: d.getMonth() }; nav.refresh(+el.dataset.d > 0 ? 1 : -1); };
