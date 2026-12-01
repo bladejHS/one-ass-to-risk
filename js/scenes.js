@@ -1,7 +1,7 @@
 // WorkShift openings, part 2 (2026-12-02): short night-call scenes that take turns with the chase, one per launch.
 // Fictional characters only (no real names): the user asked for scenes from calls; real people's names were left out.
 // Each scene: playScene(canvas, draw, { onTitle }) → Promise, same title moment and skip as the chase.
-import { TAU, ease, easeIO, lights, bubble, officer } from './chase.js';
+import { TAU, ease, easeIO, lights, bubble, officer, car } from './chase.js';
 
 const TITLE = 4700, END = 7800;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -210,7 +210,69 @@ function sceneCall(ctx, t, W, H, sz) {
     bubble(ctx, 'Am venit. Cine-i agresorul?', W * .55, floor - h * 1.3, W * .95, floor - h * 1.0, fade(t, 4300, 4950), sz); }
 }
 
-export const SCENES = { fridge: sceneFridge, radiation: sceneRadiation, call: sceneCall };
+/* ───────── scene 4: dispatcher Mitică and the bologna ───────── */
+function dispatcher(ctx, x, y, h, t, talking) {
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.fillStyle = '#9cc3e8'; ctx.beginPath(); ctx.roundRect(x - h * .16, y - h * .62, h * .32, h * .36, h * .06); ctx.fill(); // shirt
+  ctx.fillStyle = '#1b2b4a'; ctx.fillRect(x - h * .015, y - h * .6, h * .03, h * .2); // tie
+  head(ctx, x, y - h * .72, h * .1);
+  ctx.fillStyle = '#5a4a3c'; ctx.beginPath(); ctx.arc(x, y - h * .75, h * .1, Math.PI * 1.05, Math.PI * 1.95); ctx.fill(); // hair
+  ctx.fillStyle = '#4a3a2c'; ctx.beginPath(); ctx.ellipse(x + h * .02, y - h * .665, h * .05, h * .015, 0, 0, TAU); ctx.fill(); // moustache
+  // glasses
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(x - h * .035, y - h * .73, h * .03, 0, TAU); ctx.arc(x + h * .045, y - h * .73, h * .03, 0, TAU); ctx.moveTo(x - h * .005, y - h * .73); ctx.lineTo(x + h * .015, y - h * .73); ctx.stroke();
+  ctx.fillStyle = 'rgba(160,210,255,.35)'; ctx.beginPath(); ctx.arc(x - h * .035, y - h * .73, h * .028, 0, TAU); ctx.arc(x + h * .045, y - h * .73, h * .028, 0, TAU); ctx.fill();
+  // headset + mic
+  ctx.strokeStyle = '#222'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y - h * .74, h * .11, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + h * .1, y - h * .72); ctx.quadraticCurveTo(x + h * .1, y - h * .64, x + h * .04, y - h * .64); ctx.stroke();
+  // arm on the radio button, pressing while he talks
+  ctx.strokeStyle = '#9cc3e8'; ctx.lineWidth = h * .06; ctx.beginPath(); ctx.moveTo(x + h * .12, y - h * .55); ctx.lineTo(x + h * .26, y - h * .4 + (talking ? Math.sin(t / 80) * 2 : 0)); ctx.stroke();
+  ctx.restore();
+}
+function sceneDispatch(ctx, t, W, H, sz) {
+  const floor = room(ctx, W, H, t, { wall: '#0f1520', winX: W * .7, lampX: W * .35 });
+  const h = Math.min(H * .3, W * .64);
+  // desk with two monitors showing the city map
+  const dy = floor - h * .38;
+  for (const [mx, i] of [[W * .08, 0], [W * .38, 1]]) {
+    const mw = W * .27, mh = h * .3, my = dy - mh - h * .05;
+    ctx.fillStyle = '#05080f'; ctx.fillRect(mx, my, mw, mh); ctx.strokeStyle = '#2a3346'; ctx.lineWidth = 3; ctx.strokeRect(mx, my, mw, mh);
+    ctx.strokeStyle = 'rgba(77,148,255,.35)'; ctx.lineWidth = 1;
+    for (let k = 1; k < 5; k++) { ctx.beginPath(); ctx.moveTo(mx, my + mh * k / 5); ctx.lineTo(mx + mw, my + mh * (k / 5 + .08 * Math.sin(k + i))); ctx.stroke(); ctx.beginPath(); ctx.moveTo(mx + mw * k / 5, my); ctx.lineTo(mx + mw * (k / 5 - .05), my + mh); ctx.stroke(); }
+    for (let k = 0; k < 3; k++) { if ((t / 300 + k + i) % 3 < 1.5) { ctx.fillStyle = k ? '#4D94FF' : '#ff4d4d'; ctx.beginPath(); ctx.arc(mx + mw * (.25 + .25 * k), my + mh * (.3 + .2 * ((k + i) % 2)), 3, 0, TAU); ctx.fill(); } }
+    const glow = ctx.createRadialGradient(mx + mw / 2, my + mh / 2, 4, mx + mw / 2, my + mh / 2, mw); glow.addColorStop(0, 'rgba(77,148,255,.12)'); glow.addColorStop(1, 'rgba(77,148,255,0)'); ctx.fillStyle = glow; ctx.fillRect(mx - mw / 2, my - mh, mw * 2, mh * 3);
+  }
+  const talk = fade(t, 400, 1500) || fade(t, 2700, 4000) || fade(t, 5300, 7600);
+  dispatcher(ctx, W * .3, dy + h * .02, h, t, talk > 0);
+  ctx.fillStyle = '#1a1f2b'; ctx.fillRect(0, dy, W * .7, h * .06); ctx.fillStyle = '#10141d'; ctx.fillRect(W * .04, dy + h * .06, W * .62, floor - dy - h * .06); // desk
+  ctx.fillStyle = '#e8e2d0'; ctx.fillRect(W * .52, dy - h * .1, h * .07, h * .1); ctx.fillStyle = '#7a4a2a'; ctx.fillRect(W * .52, dy - h * .1, h * .07, h * .015); // mug of coffee
+  ctx.fillStyle = '#c33'; ctx.beginPath(); ctx.arc(W * .3 + h * .26, dy - h * .02, h * .03, 0, TAU); ctx.fill(); // radio button
+  // name tag
+  ctx.save(); ctx.font = `800 ${Math.max(11, sz * .72)}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; const tw = ctx.measureText('Dispecer Mitică').width + 14;
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.roundRect(W * .3 - tw / 2, dy - h * .93, tw, sz * 1.2, 9); ctx.fill();
+  ctx.fillStyle = '#E8B94F'; ctx.textBaseline = 'middle'; ctx.fillText('Dispecer Mitică', W * .3, dy - h * .93 + sz * .6 + 1); ctx.restore();
+  // the crew on the radio: an inset with the patrol car, lights on
+  const k = ease((t - 1400) / 500);
+  if (k > 0) {
+    const iw = W * .5, ih = h * .42, ix = W - iw - 10 + (1 - k) * (iw + 20), iy = floor - ih - h * .05;
+    ctx.save(); ctx.beginPath(); ctx.roundRect(ix, iy, iw, ih, 12); ctx.clip();
+    ctx.fillStyle = '#02040a'; ctx.fillRect(ix, iy, iw, ih);
+    const go = ease((t - 6000) / 900), L = iw * .62;
+    const lb = lights(t);
+    if (lb.red || lb.blue) { ctx.fillStyle = lb.red ? 'rgba(255,40,40,.18)' : 'rgba(40,110,255,.2)'; ctx.fillRect(ix, iy, iw, ih); }
+    ctx.fillStyle = 'rgba(220,228,240,.4)'; for (let x = ix - ((t * go) % 60); x < ix + iw; x += 60) ctx.fillRect(x, iy + ih * .9, 30, 2);
+    car(ctx, ix + iw * .18 + go * iw, iy + ih * .86, L, { police: true, lb, wheel: t / 60 * go, blur: go > .3 });
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(77,148,255,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(ix, iy, iw, ih, 12); ctx.stroke();
+    ctx.fillStyle = 'rgba(77,148,255,.9)'; ctx.font = `800 ${Math.max(10, sz * .62)}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'left'; ctx.fillText('● Echipajul 3 · stație', ix + 10, iy + 16);
+    bubble(ctx, 'Recepționat! Unde mergem?', ix + iw * .5, iy - 8, ix + iw * .5, iy + 4, fade(t, 1700, 2650), sz);
+    bubble(ctx, 'Cu girofarul?', ix + iw * .5, iy - 8, ix + iw * .5, iy + 4, fade(t, 4100, 5200), sz);
+  }
+  bubble(ctx, 'Echipajul 3, prioritate maximă!', W * .38, dy - h * .98, W * .33, dy - h * .82, fade(t, 400, 1500), sz);
+  bubble(ctx, 'La magazin. 300 de grame de parizer și o pâine.', W * .4, dy - h * .98, W * .33, dy - h * .82, fade(t, 2750, 4000), sz);
+  bubble(ctx, 'Cu girofarul! Mi-e foame!', W * .4, dy - h * .98, W * .33, dy - h * .82, fade(t, 5300, 7600), sz);
+}
+
+export const SCENES = { fridge: sceneFridge, radiation: sceneRadiation, call: sceneCall, dispatch: sceneDispatch };
 
 export function playScene(canvas, name, { onTitle } = {}) {
   const draw = SCENES[name];

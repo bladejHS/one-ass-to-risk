@@ -36,7 +36,7 @@ export function lights(t) {
 }
 
 /** A sedan seen from the left side, facing right. (x, y) = rear end at the road. */
-function car(ctx, x, y, L, o) {
+export function car(ctx, x, y, L, o) {
   const P = (u, v) => [x + u * L, y + v * L];
   const bounce = o.bounce || 0;
   ctx.save();
