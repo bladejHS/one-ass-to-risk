@@ -2,7 +2,7 @@
 -- Only what a swap needs leaves the phone: display name, grade, photo, the next weeks' shifts, the requests.
 -- Notes, salary, payslips, merits, cameo names stay on the phone.
 
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.teams (
   id uuid primary key default gen_random_uuid(),
@@ -89,7 +89,7 @@ declare t public.teams; c text;
 begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
   loop
-    c := upper(substr(encode(gen_random_bytes(6), 'hex'), 1, 6));
+    c := upper(substr(encode(extensions.gen_random_bytes(6), 'hex'), 1, 8));
     exit when not exists (select 1 from public.teams where code = c);
   end loop;
   insert into public.teams (name, code, created_by) values (trim(team_name), c, auth.uid()) returning * into t;
@@ -153,3 +153,7 @@ drop policy if exists avatars_update on storage.objects;
 create policy avatars_update on storage.objects for update to authenticated using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 drop policy if exists avatars_delete on storage.objects;
 create policy avatars_delete on storage.objects for delete to authenticated using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists avatars_select on storage.objects;
+create policy avatars_select on storage.objects for select to authenticated using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+-- Auth: Anonymous sign-ins must be ON (Authentication → Sign In / Providers). Applied to project djbxltgdxaxvuvxdaivx (eu-central-1).

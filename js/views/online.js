@@ -54,6 +54,10 @@ export function viewOnline() {
 
 function loginCard() {
   const sent = ui.olSent;
+  if (!ui.olMail) return `<section class="card ol-login"><div class="ol-hero">${ic('users')}</div>
+    <h2>Intră în partea online</h2><p class="muted">Contul se leagă de telefonul ăsta. Nu ai nevoie de e-mail sau parolă: numele și poza le iau din profilul tău.</p>
+    <button class="btn primary wide" data-act="ol-phone">${ic('check')} Intră</button>
+    <p class="muted small">Pe server ajung doar: numele, gradul, poza de profil, turele din următoarele săptămâni și cererile de schimb. Notițele, salariul și restul rămân pe telefon. Dacă ștergi aplicația de pe telefon, intri din nou și folosești codul echipei.</p></section>`;
   return `<section class="card ol-login"><div class="ol-hero">${ic('users')}</div>
     <h2>Conectează-te cu e-mailul</h2><p class="muted">Primești un cod de 6 cifre pe e-mail. Nu ai nevoie de parolă.</p>
     <label class="fld"><span>Adresa de e-mail</span><input class="field" id="ol-email" type="email" inputmode="email" autocomplete="email" value="${esc(ui.olEmail || '')}" placeholder="nume@exemplu.ro"></label>
@@ -64,7 +68,7 @@ function loginCard() {
 }
 function teamCard() {
   return `<section class="card"><h2>Intră într-o echipă</h2><p class="muted">Cere codul echipei de la colegul care a creat-o.</p>
-    <label class="fld"><span>Codul echipei</span><input class="field" id="ol-join" maxlength="8" placeholder="ex. 3F9A2C" style="text-transform:uppercase"></label>
+    <label class="fld"><span>Codul echipei</span><input class="field" id="ol-join" maxlength="8" placeholder="ex. 3F9A2C1B" style="text-transform:uppercase"></label>
     <button class="btn primary wide" data-act="ol-join">${ic('users')} Intră în echipă</button></section>
     <section class="card"><h2>Sau creează una</h2><label class="fld"><span>Numele echipei</span><input class="field" id="ol-tname" maxlength="60" placeholder="ex. Secția 3 · Ordine publică"></label>
     <button class="btn ghost wide" data-act="ol-create">${ic('plus')} Creează echipa</button></section>
@@ -72,6 +76,7 @@ function teamCard() {
 }
 
 const run = (el, fn, ok) => busy(el, fn).then(() => { if (ok) toast(ok); }).catch(e => toast(e.message || String(e), 'err'));
+actions['ol-phone'] = el => run(el, () => cloud.signInPhone(), 'Conectat').then(() => { cache = null; nav.refresh(0, true); });
 actions['ol-send'] = el => { const em = $('#ol-email')?.value.trim(); if (!/^\S+@\S+\.\S+$/.test(em || '')) { toast('Scrie o adresă de e-mail validă', 'err'); return; } ui.olEmail = em;
   run(el, () => cloud.sendCode(em), 'Ți-am trimis codul pe e-mail').then(() => { ui.olSent = true; nav.refresh(0, true); }); };
 actions['ol-verify'] = el => { const tk = $('#ol-token')?.value.trim(); if (!tk) { toast('Scrie codul din e-mail', 'err'); return; } run(el, () => cloud.verifyCode(ui.olEmail, tk), 'Conectat').then(() => { cache = null; nav.refresh(0, true); }); };

@@ -34,6 +34,14 @@ export async function verifyCode(email, token) {
   if (error) throw error;
   me = data.user; emit({ type: 'auth' }); await syncUp(); return me;
 }
+/** Sign-in without e-mail: an account tied to this phone (the built-in e-mail sender of Supabase only mails the
+ *  project's own members, so colleagues could not receive codes). The team code is what keeps strangers out. */
+export async function signInPhone() {
+  const c = await client();
+  const { data, error } = await c.auth.signInAnonymously();
+  if (error) throw new Error(/anonymous/i.test(error.message) ? 'Conectarea fără e-mail nu e încă pornită pe server.' : error.message);
+  me = data.user; emit({ type: 'auth' }); await syncUp(); return me;
+}
 export async function signOut() { const c = await client(); await c.auth.signOut(); me = null; emit({ type: 'auth' }); }
 
 /** My profile row (with the team). */
