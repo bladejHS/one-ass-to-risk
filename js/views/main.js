@@ -1,7 +1,7 @@
 // Acasă, Calendar, Detalii / Adăugare tură, Pontaj, Salariu, Rapoarte.
 import { S, save, typeById, durationH, audit, newId } from '../store.js';
 import { MONTHS, DOW, DOW_SHORT, DOW_MON, key, keyOf, parseKey, daysIn, addDays, monIndex, todayKey, shiftMonth, longDate } from '../dates.js';
-import { dayInfo, shiftOf, spanOf, dayHours, isForced, restBefore, pontaj, recoveryBalance, holidayName, monthsWithData, swapOptions } from '../model.js';
+import { monthNorm, dayInfo, shiftOf, spanOf, dayHours, isForced, restBefore, pontaj, recoveryBalance, holidayName, monthsWithData, swapOptions } from '../model.js';
 import { calc, lei, STATUS } from '../salary.js';
 import { bars, donut, legend, line, ring } from '../charts.js';
 import { $, $$, esc, fmtH, toast, haptic, actions, ui, nav, openSheet, closeSheet, repaint, confirmSheet, busy, download, loadScript } from '../core.js';
@@ -102,16 +102,18 @@ function calMonth(y, m) {
   for (let i = 0; i < lead; i++) cells.push('<div class="cell pad"></div>');
   for (let d = 1; d <= n; d++) {
     const k = key(y, m, d); const t = typeById(S.shifts[k]); const info = dayInfo(k); const hn = holidayName(k);
-    const dow = new Date(y, m, d).getDay();
-    cells.push(`<button class="cell ${k === tk ? 'is-today' : ''} ${t ? 'has' : ''} ${dow === 0 || dow === 6 ? 'we' : ''} ${hn ? 'hol' : ''} ${k === ui.sel ? 'sel' : ''}" data-act="calday" data-k="${k}" style="--c:${t ? t.color : 'transparent'};--i:${lead + d}" ${hn ? `title="${esc(hn)}"` : ''}>
-      <span class="c-num">${d}</span><span class="c-code">${t ? esc(t.code) : ''}</span>${info.partners?.length && t?.work ? `<span class="c-mate">${esc(mateShort(info.partners))}</span>` : ''}
+    const dow = new Date(y, m, d).getDay(); const s = t ? shiftOf(k) : null;
+    const night = !!(s && t.work && s.start && (+s.start.slice(0, 2) >= 18 || +s.start.slice(0, 2) < 5));
+    const pos = lead + d - 1; const wave = (pos % 7) + Math.floor(pos / 7);
+    cells.push(`<button class="cell ${k === tk ? 'is-today' : ''} ${t ? 'has' : ''} ${night ? 'night' : ''} ${t && !t.work ? 'off' : ''} ${dow === 0 || dow === 6 ? 'we' : ''} ${hn ? 'hol' : ''} ${k === ui.sel ? 'sel' : ''}" data-act="calday" data-k="${k}" style="--c:${t ? t.color : 'transparent'};--i:${lead + d};--w:${wave}" ${hn ? `title="${esc(hn)}"` : ''}>
+      <span class="c-num">${d}</span><span class="c-code">${t ? esc(t.code) : ''}</span>${t?.work ? `<span class="c-ic">${ic(night ? 'moon' : 'sun')}</span>` : ''}${info.partners?.length && t?.work ? `<span class="c-mate">${esc(mateShort(info.partners))}</span>` : ''}
       <span class="c-marks">${(S.tasks[k] || []).some(x => !x.done) ? '<i class="mk-task"></i>' : ''}${info.partners?.length ? '<i class="mk-pat"></i>' : ''}${S.notes[k]?.length ? '<i class="mk-note"></i>' : ''}${info.extra ? '<i class="mk-ot"></i>' : ''}${S.merits?.[k]?.length ? '<i class="mk-merit"></i>' : ''}${isSwapped(k) ? '<i class="mk-swap">⇄</i>' : ''}</span>
       ${isForced(k) ? '<span class="c-force">F</span>' : ''}</button>`);
   }
   const p = pontaj(y, m);
   const sel = ui.sel && ui.sel.startsWith(key(y, m, 1).slice(0, 7)) ? ui.sel : null;
   return `${monthNav(y, m, 'calmonth')}
-    <div class="cal-sum"><span><b>${fmtH(p.worked)}</b> ore</span><span><b>${p.shifts}</b> ture</span><span><b>${fmtH(p.night)}</b> noapte</span><span><b>${fmtH(p.weekend)}</b> weekend</span>${p.holiday ? `<span><b>${fmtH(p.holiday)}</b> sărbători</span>` : ''}${p.forced ? `<span class="f"><b>${p.forced}</b> forțări</span>` : ''}</div>
+    ${calHero(y, m, p)}
     <div class="cal" id="cal"><div class="dow">${DOW_MON.map(d => `<span>${d}</span>`).join('')}</div><div class="grid">${cells.join('')}</div></div>
     ${sel ? daySummary(sel) : ''}
     <section class="card"><div class="card-head"><h2>Legendă</h2><button class="chip-btn ${ui.paint != null ? 'on' : ''}" data-act="paint">${ic('brush')} ${ui.paint != null ? 'Gata' : 'Editare rapidă'}</button></div>
@@ -121,6 +123,27 @@ function calMonth(y, m) {
     </section>`;
 }
 const mateShort = ps => ps[0].split(/\s+/)[0];
+/** 2026-12-01 ("calendarul și mai spectaculos"): the month at a glance above the grid: hours against the norm in a
+ *  ring, the counts that matter, and a ribbon with one stripe per day in the shift's colour. */
+function calHero(y, m, p) {
+  const nm = monthNorm(y, m).hours; const pct = nm ? Math.min(1, p.worked / nm) : 0; const tk = todayKey();
+  const ribbon = Array.from({ length: daysIn(y, m) }, (_, i) => { const k = key(y, m, i + 1); const t = typeById(S.shifts[k]);
+    return `<i class="${k === tk ? 'now' : ''}" style="--c:${t ? t.color : 'var(--surface3)'};--j:${i}"></i>`; }).join('');
+  const st = (icon, v, l, cls = '', fmt = '') => `<div class="chs ${cls}"><span class="chs-ic">${ic(icon)}</span><b ${fmt ? `data-count="${v}" data-fmt="${fmt}"` : `data-count="${v}"`}>0</b><small>${l}</small></div>`;
+  const C = 2 * Math.PI * 52;
+  return `<section class="cal-hero">
+    <div class="chh-glow" aria-hidden="true"></div>
+    <div class="chh-top">
+      <div class="chh-ring"><svg viewBox="0 0 120 120"><defs><linearGradient id="chg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#70A9FF"/><stop offset="1" stop-color="#E8B94F"/></linearGradient></defs>
+        <circle cx="60" cy="60" r="52" class="tr"/><circle cx="60" cy="60" r="52" class="pr" style="--C:${C};--off:${C * (1 - pct)}" transform="rotate(-90 60 60)"/></svg>
+        <div class="chh-in"><b data-count="${p.worked}" data-fmt="h">0</b><span>din ${nm} h</span></div></div>
+      <div class="chh-stats">
+        ${st('cal', p.shifts, 'ture')}${st('moon', p.night, 'ore noapte', 'nt', 'h')}${st('sun', p.weekend, 'ore weekend', 'we', 'h')}${p.forced ? st('alert', p.forced, 'forțări', 'f') : st('star', p.holiday, 'ore sărbători', 'hl', 'h')}
+      </div>
+    </div>
+    <div class="chh-ribbon" aria-hidden="true">${ribbon}</div>
+  </section>`;
+}
 function daySummary(k) {
   const s = shiftOf(k); const h = dayHours(k); const info = dayInfo(k);
   return `<button class="day-sum" data-go="tura/${k}" style="--c:${s ? s.t.color : '#94A3B8'}">

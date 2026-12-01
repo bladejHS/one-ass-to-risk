@@ -129,8 +129,14 @@ function splash() {
   if (reduced() || sessionStorage.getItem('ws:splash')) { el.remove(); return Promise.resolve(); }
   sessionStorage.setItem('ws:splash', '1');
   $('.sp-mark', el).innerHTML = mark('m-splash');
-  el.classList.add('play');
-  return new Promise(res => { const done = () => { if (el.classList.contains('out')) return; el.classList.add('out'); res(); setTimeout(() => el.remove(), 600); }; setTimeout(done, 1850); el.addEventListener('click', done); });
+  // 2026-12-01: night chase on black (js/chase.js); the brand comes in once the patrol has stopped the car
+  const cv = $('.sp-scene', el);
+  return new Promise(res => {
+    const done = () => { if (el.classList.contains('out')) return; cv._stop?.(); el.classList.add('out'); res(); setTimeout(() => el.remove(), 700); };
+    el.addEventListener('click', done);
+    import('./chase.js').then(({ playChase }) => playChase(cv, { onTitle: () => el.classList.add('play') }).then(() => setTimeout(done, 250)))
+      .catch(() => { el.classList.add('play'); setTimeout(done, 1850); });
+  });
 }
 
 /* ── boot ── */

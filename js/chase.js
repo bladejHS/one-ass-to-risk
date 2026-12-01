@@ -1,0 +1,266 @@
+// WorkShift opening (2026-12-01, the user: "fundal negru, o mașină de poliție care face o urmărire, o patrulă
+// care oprește o mașină"). One canvas, night street seen from the side: the patrol car chases a sedan with the
+// light bar going, both slow down, the sedan pulls over, the patrol stops behind it and an officer walks to the
+// driver's window with a flashlight. Generic patrol car: white with a blue band, no crest or official lettering.
+// playChase(canvas) → Promise that resolves when the scene is over (or skipped with stop()).
+
+const TAU = Math.PI * 2;
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = t => 1 - Math.pow(1 - clamp(t), 3);
+const easeIO = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+
+// timeline (ms)
+export const T = { chase: 300, brake: 2500, stop: 3900, walk: 4200, title: 4000, end: 6000 };
+
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+
+/** Building silhouettes for one parallax layer, repeated every `span` px. */
+function makeSkyline(seed, span, minH, maxH, wMin, wMax) {
+  const r = rng(seed); const out = []; let x = 0;
+  while (x < span) {
+    const w = wMin + r() * (wMax - wMin), h = minH + r() * (maxH - minH);
+    const wins = []; const cols = Math.floor(w / 14), rows = Math.floor(h / 18);
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) if (r() < .13) wins.push([6 + i * 14, 10 + j * 18, r()]);
+    out.push({ x, w, h, wins, ant: r() < .2 });
+    x += w + 4 + r() * 18;
+  }
+  return out;
+}
+
+function lights(t) {
+  // two quick flashes red, then two blue, every 640 ms
+  const p = t % 640;
+  const red = (p < 70 || (p > 140 && p < 210)) ? 1 : 0;
+  const blue = (p > 320 && p < 390) || (p > 460 && p < 530) ? 1 : 0;
+  return { red, blue };
+}
+
+/** A sedan seen from the left side, facing right. (x, y) = rear end at the road. */
+function car(ctx, x, y, L, o) {
+  const P = (u, v) => [x + u * L, y + v * L];
+  const bounce = o.bounce || 0;
+  ctx.save();
+  ctx.translate(0, bounce);
+  // shadow
+  const sh = ctx.createRadialGradient(x + L / 2, y, 2, x + L / 2, y, L * .6);
+  sh.addColorStop(0, 'rgba(0,0,0,.75)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sh; ctx.fillRect(x - L * .1, y - L * .05, L * 1.2, L * .1);
+
+  // body
+  const pts = [[.015, -.075], [0, -.17], [.03, -.215], [.2, -.235], [.31, -.365], [.37, -.385], [.57, -.385], [.66, -.36], [.75, -.25], [.94, -.225], [.995, -.18], [1, -.09], [.985, -.07]];
+  ctx.beginPath();
+  pts.forEach(([u, v], i) => { const [px, py] = P(u, v); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, y - L * .39, 0, y - L * .07);
+  if (o.police) { g.addColorStop(0, '#f4f7fc'); g.addColorStop(.55, '#d9e1ee'); g.addColorStop(1, '#8e9bb0'); }
+  else { g.addColorStop(0, '#3a4150'); g.addColorStop(.5, '#20252f'); g.addColorStop(1, '#0d1016'); }
+  ctx.fillStyle = g; ctx.fill();
+  ctx.save(); ctx.clip();
+  // highlight line along the shoulder
+  ctx.strokeStyle = o.police ? 'rgba(255,255,255,.9)' : 'rgba(160,180,210,.35)'; ctx.lineWidth = Math.max(1, L * .006);
+  ctx.beginPath(); ctx.moveTo(...P(.03, -.2)); ctx.lineTo(...P(.97, -.205)); ctx.stroke();
+  if (o.police) {
+    // blue band + chevrons at the rear
+    ctx.fillStyle = '#1264E8'; ctx.fillRect(x, y - L * .175, L, L * .05);
+    ctx.fillStyle = '#0b3f9e'; ctx.fillRect(x, y - L * .127, L, L * .012);
+    ctx.fillStyle = 'rgba(255,255,255,.95)';
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(...P(.035 + i * .028, -.175)); ctx.lineTo(...P(.05 + i * .028, -.175)); ctx.lineTo(...P(.035 + i * .028, -.125)); ctx.lineTo(...P(.02 + i * .028, -.125)); ctx.fill(); }
+  }
+  // light from the other car's light bar, on the body
+  if (o.wash) { ctx.fillStyle = o.wash; ctx.fillRect(x, y - L * .4, L, L * .4); }
+  ctx.restore();
+
+  // windows
+  ctx.beginPath(); [[.225, -.235], [.32, -.355], [.375, -.37], [.56, -.37], [.64, -.345], [.715, -.245]].forEach(([u, v], i) => { const [px, py] = P(u, v); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.closePath();
+  const wg = ctx.createLinearGradient(...P(.3, -.37), ...P(.6, -.24));
+  wg.addColorStop(0, '#2b3d5c'); wg.addColorStop(.45, '#0a1220'); wg.addColorStop(1, '#16233a');
+  ctx.fillStyle = wg; ctx.fill();
+  ctx.fillStyle = o.police ? '#c9d2e0' : '#1a1f28'; ctx.fillRect(...P(.462, -.375), L * .018, L * .135); // B-pillar
+  // door seams + handle
+  ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(...P(.47, -.235)); ctx.lineTo(...P(.47, -.085)); ctx.moveTo(...P(.72, -.24)); ctx.lineTo(...P(.72, -.09)); ctx.stroke();
+
+  // light bar
+  if (o.police) {
+    const lb = o.lb || { red: 0, blue: 0 };
+    ctx.fillStyle = '#1b2230'; ctx.fillRect(...P(.4, -.405), L * .14, L * .02);
+    ctx.fillStyle = lb.red ? '#ff3b3b' : '#5a1414'; ctx.fillRect(...P(.405, -.425), L * .06, L * .022);
+    ctx.fillStyle = lb.blue ? '#3d8bff' : '#102a5c'; ctx.fillRect(...P(.475, -.425), L * .06, L * .022);
+  }
+
+  // lamps
+  const tail = o.brake ? 1 : .55;
+  ctx.fillStyle = `rgba(255,40,40,${tail})`; ctx.fillRect(...P(-.002, -.19), L * .022, L * .04);
+  ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.ellipse(...P(.99, -.165), L * .012, L * .02, 0, 0, TAU); ctx.fill();
+
+  // wheels
+  for (const u of [.2, .8]) {
+    const [cx, cy] = P(u, -.085); const r = L * .085;
+    ctx.fillStyle = '#05070a'; ctx.beginPath(); ctx.arc(cx, cy, r * 1.12, Math.PI, 0); ctx.fill(); // arch
+    ctx.fillStyle = '#0b0d11'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#7d8899'; ctx.beginPath(); ctx.arc(cx, cy, r * .55, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#2a313c'; ctx.lineWidth = Math.max(1.2, r * .12);
+    for (let k = 0; k < 5; k++) { const a = o.wheel + k * TAU / 5; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * r * .5, cy + Math.sin(a) * r * .5); ctx.stroke(); }
+    if (o.blur) { ctx.fillStyle = 'rgba(125,136,153,.35)'; ctx.beginPath(); ctx.arc(cx, cy, r * .52, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = '#c3ccd8'; ctx.beginPath(); ctx.arc(cx, cy, r * .12, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Headlight beam forward from the car's nose. */
+function beam(ctx, x, y, L, a) {
+  const g = ctx.createLinearGradient(x, 0, x + L * 1.6, 0);
+  g.addColorStop(0, `rgba(255,246,214,${.55 * a})`); g.addColorStop(1, 'rgba(255,246,214,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y - L * .175); ctx.lineTo(x + L * 1.6, y - L * .32); ctx.lineTo(x + L * 1.6, y + L * .02); ctx.lineTo(x, y - L * .15); ctx.closePath(); ctx.fill();
+}
+
+/** The officer: a silhouette with cap, walking (phase), flashlight pointed at (tx, ty). */
+function officer(ctx, x, y, h, phase, tx, ty, on) {
+  if (on) {
+    const hx = x + h * .16, hy = y - h * .56;
+    const ang = Math.atan2(ty - hy, tx - hx);
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang);
+    const g = ctx.createLinearGradient(0, 0, h * 1.4, 0);
+    g.addColorStop(0, 'rgba(255,240,200,.55)'); g.addColorStop(1, 'rgba(255,240,200,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(h * 1.4, -h * .22); ctx.lineTo(h * 1.4, h * .22); ctx.lineTo(0, 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = '#03050a';
+  const sw = Math.sin(phase) * h * .09;
+  // legs
+  ctx.lineCap = 'round'; ctx.strokeStyle = '#03050a'; ctx.lineWidth = h * .1;
+  ctx.beginPath(); ctx.moveTo(x, y - h * .46); ctx.lineTo(x + sw, y); ctx.moveTo(x, y - h * .46); ctx.lineTo(x - sw, y); ctx.stroke();
+  // torso
+  ctx.beginPath(); ctx.roundRect(x - h * .1, y - h * .8, h * .2, h * .38, h * .06); ctx.fill();
+  // arm forward with the flashlight
+  ctx.lineWidth = h * .07; ctx.beginPath(); ctx.moveTo(x, y - h * .74); ctx.lineTo(x + h * .16, y - h * .56); ctx.stroke();
+  // head + cap
+  ctx.beginPath(); ctx.arc(x, y - h * .89, h * .075, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - h * .09, y - h * .93); ctx.lineTo(x + h * .13, y - h * .93); ctx.lineTo(x + h * .07, y - h * .99); ctx.lineTo(x - h * .08, y - h * .99); ctx.fill();
+  // reflective stripe on the vest
+  ctx.fillStyle = 'rgba(230,240,255,.55)'; ctx.fillRect(x - h * .1, y - h * .62, h * .2, h * .025);
+}
+
+export function playChase(canvas, { onTitle } = {}) {
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, raf = 0, stopped = false, titled = false;
+  const fit = () => { const d = Math.min(2, devicePixelRatio || 1); W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = W * d; canvas.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
+  fit(); addEventListener('resize', fit);
+  const far = makeSkyline(7, 1400, 60, 190, 50, 120), near = makeSkyline(21, 1800, 40, 140, 70, 160);
+  const stars = Array.from({ length: 70 }, (_, i) => { const r = rng(i * 97 + 3); return [r(), r() * .5, r()]; });
+  let dist = 0, last = 0, t0 = 0;
+  const speedAt = t => t < T.brake ? 1500 : 1500 * (1 - ease((t - T.brake) / (T.stop - T.brake)));
+
+  return new Promise(resolve => {
+    const finish = () => { if (stopped) return; stopped = true; cancelAnimationFrame(raf); removeEventListener('resize', fit); resolve(); };
+    canvas._stop = finish;
+    const frame = now => {
+      if (stopped) return;
+      if (!t0) { t0 = now; last = now; }
+      const t = now - t0, dt = Math.min(50, now - last) / 1000; last = now;
+      const v = speedAt(t); dist += v * dt;
+      const L = Math.min(W * .42, 340, H * .5), ground = H * .66;
+      const lb = t > T.chase ? lights(t) : { red: 0, blue: 0 };
+      const shake = v > 200 ? (Math.random() - .5) * 1.6 : 0;
+
+      ctx.save(); ctx.translate(0, shake);
+      // sky: black, a little deep blue at the horizon
+      const sky = ctx.createLinearGradient(0, 0, 0, ground);
+      sky.addColorStop(0, '#000'); sky.addColorStop(1, '#040a17');
+      ctx.fillStyle = sky; ctx.fillRect(0, -4, W, ground + 4);
+      for (const [sx, sy, tw] of stars) { ctx.fillStyle = `rgba(200,215,255,${.25 + .35 * Math.abs(Math.sin(t / 700 + tw * 9))})`; ctx.fillRect(((sx * W * 1.5 - dist * .01) % W + W) % W, sy * ground, 1.2, 1.2); }
+      // siren wash in the sky
+      if (lb.red || lb.blue) {
+        const c = lb.red ? '255,40,40' : '40,110,255';
+        const wg = ctx.createRadialGradient(W * .3, ground, 10, W * .3, ground, W * .9);
+        wg.addColorStop(0, `rgba(${c},.28)`); wg.addColorStop(1, `rgba(${c},0)`);
+        ctx.fillStyle = wg; ctx.fillRect(0, 0, W, H);
+      }
+      // skylines
+      const layer = (b, k, col, winA) => {
+        const span = b.at(-1).x + b.at(-1).w + 30; const off = (dist * k) % span;
+        for (let rep = -1; rep < Math.ceil(W / span) + 1; rep++) for (const s of b) {
+          const bx = s.x - off + rep * span; if (bx > W || bx + s.w < 0) continue;
+          ctx.fillStyle = col; ctx.fillRect(bx, ground - s.h, s.w, s.h);
+          if (s.ant) ctx.fillRect(bx + s.w / 2, ground - s.h - 18, 2, 18);
+          for (const [wx, wy, f] of s.wins) { ctx.fillStyle = `rgba(255,${190 + f * 50 | 0},${110 + f * 60 | 0},${winA * (.4 + f * .6)})`; ctx.fillRect(bx + wx, ground - s.h + wy, 5, 7); }
+        }
+      };
+      layer(far, .08, '#070b14', .35);
+      layer(near, .22, '#0a0f1a', .55);
+      // sidewalk + streetlights
+      ctx.fillStyle = '#0c1018'; ctx.fillRect(0, ground - 6, W, 8);
+      const poleGap = 340, poleOff = dist * .9 % poleGap;
+      for (let px = -poleOff; px < W + poleGap; px += poleGap) {
+        ctx.fillStyle = '#151a24'; ctx.fillRect(px, ground - H * .34, 4, H * .34); ctx.fillRect(px, ground - H * .34, 34, 4);
+        const lg = ctx.createRadialGradient(px + 30, ground - H * .33, 2, px + 30, ground - H * .2, H * .32);
+        lg.addColorStop(0, 'rgba(255,190,110,.22)'); lg.addColorStop(1, 'rgba(255,190,110,0)');
+        ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(px + 22, ground - H * .33); ctx.lineTo(px + 38, ground - H * .33); ctx.lineTo(px + 110, ground + H * .1); ctx.lineTo(px - 50, ground + H * .1); ctx.fill();
+        ctx.fillStyle = '#ffd59a'; ctx.fillRect(px + 24, ground - H * .33 + 3, 12, 3);
+      }
+      // road
+      const rg = ctx.createLinearGradient(0, ground, 0, H);
+      rg.addColorStop(0, '#0d1017'); rg.addColorStop(1, '#030407');
+      ctx.fillStyle = rg; ctx.fillRect(0, ground + 2, W, H - ground);
+      const laneY = ground + (H - ground) * .42, dashGap = 120, dOff = dist % dashGap;
+      ctx.fillStyle = 'rgba(220,228,240,.5)';
+      for (let lx = -dOff; lx < W; lx += dashGap) ctx.fillRect(lx, laneY, 60, 3);
+      // siren reflection on the road
+      if (lb.red || lb.blue) {
+        const c = lb.red ? '255,50,50' : '50,120,255';
+        const rr = ctx.createRadialGradient(W * .3, ground + 30, 4, W * .3, ground + 30, W * .55);
+        rr.addColorStop(0, `rgba(${c},.35)`); rr.addColorStop(1, `rgba(${c},0)`);
+        ctx.fillStyle = rr; ctx.fillRect(0, ground, W, H - ground);
+      }
+      // speed streaks
+      if (v > 400) {
+        ctx.strokeStyle = `rgba(180,200,240,${.12 * v / 1500})`; ctx.lineWidth = 1;
+        for (let i = 0; i < 14; i++) { const r = rng(i * 13 + (t / 90 | 0)); const sy = ground - H * .2 + r() * H * .45, sx = r() * W; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 60 + r() * 140, sy); ctx.stroke(); }
+      }
+
+      // cars: the sedan in front, the patrol behind. While chasing they weave; when braking the sedan pulls
+      // over and the patrol closes up behind it.
+      const carY = ground + (H - ground) * .3;
+      const k = ease((t - T.brake) / (T.stop - T.brake));
+      const wob = 1 - k;
+      const civX = (W * .52 + Math.sin(t / 420) * W * .05 * wob) * (1 - k) + (W - L * 1.08) * k + 0;
+      const polTarget = civX - L * 1.2;
+      const polX = (Math.min(W * .06, W - L * 2.45) + Math.sin(t / 530 + 1.3) * W * .03) * (1 - k) + polTarget * k;
+      const enter = ease(t / 700); // cars drive in from the left at the start
+      const civXe = civX - (1 - enter) * W * .9, polXe = polX - (1 - enter) * W * 1.1;
+      const wheel = dist / (L * .085);
+      const bump = s => (v > 100 ? Math.sin(t / 60 + s) * 1.4 : 0);
+      beam(ctx, polXe + L, carY, L, 1);
+      beam(ctx, civXe + L, carY, L, 1);
+      const washPol = lb.red ? 'rgba(255,40,40,.12)' : lb.blue ? 'rgba(40,110,255,.14)' : null;
+      car(ctx, civXe, carY, L, { wheel, blur: v > 600, brake: t > T.brake, bounce: bump(0), wash: washPol });
+      car(ctx, polXe, carY, L, { police: true, lb, wheel: wheel * 1.02, blur: v > 600, bounce: bump(2) });
+      // light bar glow
+      if (lb.red || lb.blue) {
+        const [gx, gy] = [polXe + L * (lb.red ? .435 : .505), carY - L * .415];
+        const gg = ctx.createRadialGradient(gx, gy, 1, gx, gy, L * .9);
+        const c = lb.red ? '255,60,60' : '70,140,255';
+        gg.addColorStop(0, `rgba(${c},.85)`); gg.addColorStop(.12, `rgba(${c},.35)`); gg.addColorStop(1, `rgba(${c},0)`);
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(gx - L, gy - L, L * 2, L * 2); ctx.globalCompositeOperation = 'source-over';
+      }
+      // the officer walks from the patrol car to the driver's window
+      if (t > T.walk) {
+        const w = easeIO((t - T.walk) / 1300);
+        const ox = polXe + L * .9 + (civXe + L * .38 - (polXe + L * .9)) * w;
+        officer(ctx, ox, carY + 2, L * .52, (t - T.walk) / 110 * (w < 1 ? 1 : 0), civXe + L * .55, carY - L * .3, true);
+      }
+      ctx.restore();
+
+      // fade in from black, vignette
+      const vg = ctx.createRadialGradient(W / 2, H * .55, Math.min(W, H) * .3, W / 2, H * .55, Math.max(W, H) * .8);
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.85)');
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+      if (t < 500) { ctx.fillStyle = `rgba(0,0,0,${1 - t / 500})`; ctx.fillRect(0, 0, W, H); }
+
+      if (!titled && t > T.title) { titled = true; onTitle?.(); }
+      if (t >= T.end) { finish(); return; }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+  });
+}
