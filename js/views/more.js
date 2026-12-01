@@ -239,6 +239,11 @@ export function viewSettings() {
       <label class="switch-row"><span><b>Blocare cu PIN și criptare</b><small>${s.pin ? 'Activă — datele sunt criptate AES-256 pe telefon.' : 'PIN din 4 cifre; datele se criptează cu el. Fără PIN nu mai pot fi citite — fă un backup.'}</small></span><input type="checkbox" data-act="set-pin" ${s.pin ? 'checked' : ''}><i></i></label>
       <button class="menu-row" data-act="audit"><span class="mr-ic">${ic('history')}</span><span class="mr-t"><b>Jurnal de audit</b><small>${S.audit.length} acțiuni înregistrate</small></span>${ic('right')}</button>
       <button class="menu-row" data-act="privacy"><span class="mr-ic">${ic('shield')}</span><span class="mr-t"><b>Confidențialitate (GDPR)</b><small>Ce date păstrez și cum le ștergi</small></span>${ic('right')}</button></section>
+    <section class="card"><div class="card-head"><h2>Personaje din calendar</h2></div>
+      <label class="switch-row"><span><b>Apar la CM și la forțări</b><small>Când atingi o zi cu concediu medical sau cu forțare, intră cineva din stânga și comentează.</small></span><input type="checkbox" data-act="set-toggle" data-k="cameos" ${s.cameos !== false ? 'checked' : ''}><i></i></label>
+      <label class="fld"><span>Cine apare la concediu medical</span><input class="field" data-set="cameoCM" value="${esc(s.cameoCM || '')}" placeholder="ex. Șeful de tură" maxlength="50"></label>
+      <label class="fld"><span>Cine apare la forțări</span><input class="field" data-set="cameoForce" value="${esc(s.cameoForce || '')}" placeholder="ex. Cel care face planificarea" maxlength="50"></label>
+      <p class="muted small">Numele le scrii tu și rămân doar pe telefonul tău.</p></section>
     <section class="card"><div class="card-head"><h2>Tipuri de tură</h2></div>${typeEditor()}<button class="btn ghost wide" data-act="t-add">${ic('plus')} Tip nou</button></section>
     <section class="card"><div class="card-head"><h2>Date</h2></div>
       <div class="btn-row"><button class="btn ghost" data-act="bk-out">${ic('down')} Backup</button><label class="btn ghost">${ic('up')} Restaurează<input type="file" accept=".json,application/json" id="bk-in" hidden></label></div>
@@ -252,6 +257,7 @@ function typeEditor() {
     <div class="te-row"><input class="field" type="time" data-tf="start" value="${t.start}" aria-label="Început"><span class="muted">–</span><input class="field" type="time" data-tf="end" value="${t.end}" aria-label="Sfârșit"><label class="tg"><input type="checkbox" data-tf="work" ${t.work ? 'checked' : ''}><span>Serviciu</span></label></div></div>
     <button class="icon-btn subtle" data-act="t-del" aria-label="Șterge tipul">${ic('trash')}</button></div>`).join('')}</div>`;
 }
+document.addEventListener('input', e => { const k = e.target.dataset.set; if (k) { S.settings[k] = e.target.value; save(); } });
 document.addEventListener('input', e => {
   const f = e.target.dataset.tf; if (!f) return;
   const t = typeById(e.target.closest('[data-tid]').dataset.tid); if (!t) return;
