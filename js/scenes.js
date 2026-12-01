@@ -4,7 +4,7 @@
 import { TAU, ease, easeIO, lights, bubble, officer, car, swat, beam, amadeus, shop, stamp } from './chase.js';
 import { S } from './store.js';
 
-const TITLE = 4700, END = 9000;
+const TITLE = 4700, END = 10400;
 /** The punchline stamp of each scene. */
 const STAMPS = { fridge: 'PROCES-VERBAL: SUSPECTUL A FUGIT PRIN CONGELATOR', radiation: 'CAZ REZOLVAT: S-A SCHIMBAT PAROLA LA WI-FI', call: 'INTERVENȚIE FINALIZATĂ: 3 PORȚII DE CIORBĂ', dispatch: 'MISIUNE ÎNDEPLINITĂ: 300 G PARIZER, PÂINEA S-A TERMINAT', pension: 'PENSIONARE AMÂNATĂ: AL 7-LEA AN LA RÂND', spin: 'RAPORT: DIRECȚIA MERGE. ECHIPAJUL NU PREA', doctor: 'DIAGNOSTIC: FASOLE CU CIOLAN', bribe: 'BON FISCAL: ÎN CURS DE EMITERE (2031)', swat: 'AMENDĂ ACHITATĂ: 1 LEU, ÎN 12 RATE', watch: 'CEAS CONFISCAT: ARATĂ ORA EXACTĂ DE DOUĂ ORI PE ZI' };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -113,15 +113,18 @@ function sceneFridge(ctx, t, W, H, sz) {
   bubble(ctx, 'Mamăăă!', W * .12, floor - h * 1.05 - jump, W * .08, floor - h * .95 - jump, fade(t, 3300, 4100), sz);
   // the ghost: peeks out, then flies off through the ceiling
   if (t > 3100) {
-    const fly = ease((t - 4000) / 700);
+    const fly = ease((t - 5400) / 700);
     const gx = fx + fw * .5 + fly * W * .2, gy = floor - fh * .45 - (t - 3100) / 900 * h * .15 - fly * H * .5;
     ghost(ctx, gx, gy, h * .28, t, clamp((t - 3100) / 250) * (1 - fly * .6));
-    const ga = fade(t, 3250, 4050);
+    const ga = fade(t, 3250, 3900);
     if (ga) { bubble(ctx, 'Buuu!', gx + h * .2, gy - h * .25, gx + h * .05, gy - h * .12, ga, sz);
       ctx.save(); ctx.globalAlpha = ga; ctx.font = `800 ${sz * .7}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#9CFFC0'; ctx.fillText('Poltergeist', gx, gy + h * .36); ctx.restore(); }
   }
-  bubble(ctx, 'Doamne, alungă duhul din frigider!', W * .32, floor - h * 1.12, W * .3, floor - h * .98, fade(t, 500, 2600), sz);
-  bubble(ctx, 'Trecem: „duh fără acte, a refuzat legitimarea”.', W * .6, floor - h * 1.25, W * .88, floor - h * 1.02, fade(t, 4150, 7600), sz);
+  bubble(ctx, 'Doamne, alungă duhul din frigider!', W * .32, floor - h * 1.12, W * .3, floor - h * .98, fade(t, 400, 1700), sz);
+  bubble(ctx, 'OCUPAT!', fx + fw * .5, floor - fh * 1.08, fx + fw * .5, floor - fh * .9, fade(t, 1800, 2800), sz * 1.2);
+  { const gy = floor - fh * .45 - h * .15; bubble(ctx, 'Și închideți ușa, că se strică salamul!', W * .55, gy - h * .45, fx + fw * .6, gy - h * .25, fade(t, 4000, 5300), sz); }
+  bubble(ctx, 'Pe dumneavoastră v-am sfințit din greșeală. E gratis.', W * .45, floor - h * 1.2, W * .3, floor - h * .98, fade(t, 5500, 6700), sz);
+  bubble(ctx, 'Trecem: „duh fără acte, a refuzat legitimarea”.', W * .6, floor - h * 1.25, W * .88, floor - h * 1.02, fade(t, 6800, 8800), sz);
 }
 
 /* ───────── scene 2: "the neighbour irradiates me" ───────── */
@@ -150,16 +153,18 @@ function sceneRadiation(ctx, t, W, H, sz) {
   ctx.fillStyle = '#1d2230'; ctx.fillRect(dx - h * .12, dy, h * .24, h * .13); // the box
   ctx.strokeStyle = '#1d2230'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(dx - h * .06, dy); ctx.lineTo(dx - h * .1, dy - h * .14); ctx.moveTo(dx + h * .06, dy); ctx.lineTo(dx + h * .1, dy - h * .14); ctx.stroke();
   for (let i = 0; i < 4; i++) { ctx.fillStyle = (t / 200 + i) % 4 < 1 ? '#3ee07a' : '#164a2a'; ctx.fillRect(dx - h * .09 + i * h * .05, dy + h * .05, 4, 4); }
-  ctx.fillStyle = '#e1e6ef'; ctx.font = `700 ${Math.max(9, sz * .55)}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; ctx.fillText(t > 3600 ? 'Router Wi-Fi' : '???', dx, dy + h * .25);
+  ctx.fillStyle = '#e1e6ef'; ctx.font = `700 ${Math.max(9, sz * .55)}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; ctx.fillText(t > 7000 ? 'Wi-Fi: VECINA_NU_INTRA' : t > 3600 ? 'Router Wi-Fi' : '???', dx, dy + h * .25);
   // waves through the wall
   for (let i = 0; i < 4; i++) { const q = ((t / 900) + i / 4) % 1; ctx.strokeStyle = `rgba(120,200,255,${.6 * (1 - q)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(dx, dy, h * (.1 + q * 1.2), -.5, .5); ctx.stroke(); }
   lady(ctx, W * .55, floor, h, t);
   officer(ctx, W * .86, floor, h * .92, 0, dx, dy, t > 2600);
-  { const k = ease((t - 4300) / 700); if (k > 0) partner(ctx, W * 1.12 - W * .16 * k, floor, h * .9, { walk: k < 1 ? t / 90 : 0, foil: true });
-    bubble(ctx, 'Eu zic să nu riscăm.', W * .8, floor - h * 1.32, W * .95, floor - h * 1.05, fade(t, 5500, 7600), sz); }
-  bubble(ctx, 'Mă iradiază vecinul cu aparatul!', W * .52, floor - h * 1.25, W * .55, floor - h * 1.12, fade(t, 400, 2500), sz);
-  bubble(ctx, 'Doamnă, e routerul de internet.', W * .62, floor - h * 1.12, W * .86, floor - h * .98, fade(t, 2700, 4100), sz);
-  bubble(ctx, 'Atunci de ce-mi bâzâie plombele?!', W * .5, floor - h * 1.3, W * .55, floor - h * 1.12, fade(t, 4250, 5400), sz);
+  { const k = ease((t - 5000) / 700); if (k > 0) partner(ctx, W * 1.12 - W * .16 * k, floor, h * .9, { walk: k < 1 ? t / 90 : 0, foil: true });
+    bubble(ctx, 'Eu zic să nu riscăm.', W * .8, floor - h * 1.32, W * .95, floor - h * 1.05, fade(t, 5800, 6900), sz); }
+  bubble(ctx, 'Mă iradiază vecinul cu aparatul!', W * .52, floor - h * 1.25, W * .55, floor - h * 1.12, fade(t, 400, 1800), sz);
+  bubble(ctx, 'Am pus staniol și pe pisică. Acum prinde Antena 3.', W * .52, floor - h * 1.25, W * .55, floor - h * 1.12, fade(t, 1900, 3300), sz);
+  bubble(ctx, 'Doamnă, e routerul de internet.', W * .62, floor - h * 1.12, W * .86, floor - h * .98, fade(t, 3400, 4500), sz);
+  bubble(ctx, 'Atunci de ce-mi bâzâie plombele?!', W * .5, floor - h * 1.3, W * .55, floor - h * 1.12, fade(t, 4600, 5700), sz);
+  bubble(ctx, '(prin perete) Doamnă, dacă vă deranjează, vă dau parola!', W * .3, floor - h * 1.3, W * .15, floor - h * .7, fade(t, 7000, 8800), sz);
 }
 
 /* ───────── scene 3: the fight with mum and the call to 112 ───────── */
@@ -207,10 +212,12 @@ function sceneCall(ctx, t, W, H, sz) {
     ctx.fillStyle = '#fff'; ctx.font = `900 ${22}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('112', bx + 46, by + 21); ctx.restore();
   }
   bubble(ctx, 'Alo, 112? Mă ceartă mama!', W * .4, floor - h * 1.2, W * .4, floor - h * 1.04, fade(t, 2500, 3900), sz);
-  { const k = ease((t - 4100) / 900);
+  { const k = ease((t - 5000) / 900);
     if (k > 0) { officer(ctx, W * 1.15 - W * .2 * k, floor, h * .92, k < 1 ? t / 90 : 0, 0, 0, false); partner(ctx, W * 1.35 - W * .24 * k, floor, h * .9, { walk: k < 1 ? t / 85 : 0 }); }
-    bubble(ctx, 'Doamnă, ne dați și nouă o ciorbă?', W * .62, floor - h * 1.3, W * .92, floor - h * 1.0, fade(t, 5000, 7600), sz);
-    bubble(ctx, 'Am venit. Cine-i agresorul?', W * .55, floor - h * 1.3, W * .95, floor - h * 1.0, fade(t, 4300, 4950), sz); }
+    bubble(ctx, 'Am venit. Cine-i agresorul?', W * .55, floor - h * 1.3, W * .95, floor - h * 1.0, fade(t, 5900, 6800), sz);
+    bubble(ctx, 'Doamnă, ne dați și nouă o ciorbă? Cu smântână?', W * .62, floor - h * 1.3, W * .92, floor - h * 1.0, fade(t, 6900, 8800), sz); }
+  bubble(ctx, '(din telefon) Câți ani aveți, domnule?', W * .5, floor - h * 1.25, W * .4, floor - h * 1.04, fade(t, 4000, 4800), sz);
+  bubble(ctx, '34. Dar ea are 61 și e mai puternică!', W * .4, floor - h * 1.2, W * .33, floor - h * 1.0, fade(t, 4900, 5800), sz);
 }
 
 /* ───────── scene 4: dispatcher Mitică and the bologna ───────── */
@@ -244,7 +251,7 @@ function sceneDispatch(ctx, t, W, H, sz) {
     for (let k = 0; k < 3; k++) { if ((t / 300 + k + i) % 3 < 1.5) { ctx.fillStyle = k ? '#4D94FF' : '#ff4d4d'; ctx.beginPath(); ctx.arc(mx + mw * (.25 + .25 * k), my + mh * (.3 + .2 * ((k + i) % 2)), 3, 0, TAU); ctx.fill(); } }
     const glow = ctx.createRadialGradient(mx + mw / 2, my + mh / 2, 4, mx + mw / 2, my + mh / 2, mw); glow.addColorStop(0, 'rgba(77,148,255,.12)'); glow.addColorStop(1, 'rgba(77,148,255,0)'); ctx.fillStyle = glow; ctx.fillRect(mx - mw / 2, my - mh, mw * 2, mh * 3);
   }
-  const talk = fade(t, 400, 1500) || fade(t, 2700, 4000) || fade(t, 5300, 7600);
+  const talk = fade(t, 400, 1500) || fade(t, 2700, 4000) || fade(t, 5300, 6400) || fade(t, 7300, 8800);
   dispatcher(ctx, W * .3, dy + h * .02, h, t, talk > 0);
   ctx.fillStyle = '#1a1f2b'; ctx.fillRect(0, dy, W * .7, h * .06); ctx.fillStyle = '#10141d'; ctx.fillRect(W * .04, dy + h * .06, W * .62, floor - dy - h * .06); // desk
   ctx.fillStyle = '#e8e2d0'; ctx.fillRect(W * .52, dy - h * .1, h * .07, h * .1); ctx.fillStyle = '#7a4a2a'; ctx.fillRect(W * .52, dy - h * .1, h * .07, h * .015); // mug of coffee
@@ -259,7 +266,7 @@ function sceneDispatch(ctx, t, W, H, sz) {
     const iw = W * .5, ih = h * .42, ix = W - iw - 10 + (1 - k) * (iw + 20), iy = floor - ih - h * .05;
     ctx.save(); ctx.beginPath(); ctx.roundRect(ix, iy, iw, ih, 12); ctx.clip();
     ctx.fillStyle = '#02040a'; ctx.fillRect(ix, iy, iw, ih);
-    const go = ease((t - 6000) / 900), L = iw * .62;
+    const go = ease((t - 7600) / 900), L = iw * .62;
     const lb = lights(t);
     if (lb.red || lb.blue) { ctx.fillStyle = lb.red ? 'rgba(255,40,40,.18)' : 'rgba(40,110,255,.2)'; ctx.fillRect(ix, iy, iw, ih); }
     ctx.fillStyle = 'rgba(220,228,240,.4)'; for (let x = ix - ((t * go) % 60); x < ix + iw; x += 60) ctx.fillRect(x, iy + ih * .9, 30, 2);
@@ -269,10 +276,12 @@ function sceneDispatch(ctx, t, W, H, sz) {
     ctx.fillStyle = 'rgba(77,148,255,.9)'; ctx.font = `800 ${Math.max(10, sz * .62)}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'left'; ctx.fillText('● Echipajul 3 · stație', ix + 10, iy + 16);
     bubble(ctx, 'Recepționat! Unde mergem?', ix + iw * .5, iy - 8, ix + iw * .5, iy + 4, fade(t, 1700, 2650), sz);
     bubble(ctx, 'Cu girofarul?', ix + iw * .5, iy - 8, ix + iw * .5, iy + 4, fade(t, 4100, 5200), sz);
+    bubble(ctx, 'Muștar dulce sau iute?', ix + iw * .5, iy - 8, ix + iw * .5, iy + 4, fade(t, 6500, 7200), sz);
   }
   bubble(ctx, 'Echipajul 3, prioritate maximă!', W * .38, dy - h * .98, W * .33, dy - h * .82, fade(t, 400, 1500), sz);
   bubble(ctx, 'La magazin. 300 de grame de parizer și o pâine.', W * .4, dy - h * .98, W * .33, dy - h * .82, fade(t, 2750, 4000), sz);
-  bubble(ctx, 'Cu girofarul! Mi-e foame!', W * .4, dy - h * .98, W * .33, dy - h * .82, fade(t, 5300, 7600), sz);
+  bubble(ctx, 'Cu girofarul! Și luați și muștar!', W * .4, dy - h * .98, W * .33, dy - h * .82, fade(t, 5300, 6400), sz);
+  bubble(ctx, 'Iute! Că e urgență!', W * .4, dy - h * .98, W * .33, dy - h * .82, fade(t, 7300, 8800), sz);
 }
 
 /* ───────── shared bits for the street scenes ───────── */
@@ -326,7 +335,9 @@ function scenePension(ctx, t, W, H, sz) {
   tag(ctx, castName('pension'), ox, cy - h * 1.12, sz);
   bubble(ctx, 'Nepoate, luna viitoare ies la pensie.', ox, cy - h * 1.28, ox + h * .05, cy - h * 1.15, fade(t, 500, 2700), sz);
   bubble(ctx, 'Asta ziceai și anul trecut.', ox + h * .6, cy - h * 1.28, ox + h * .58, cy - h * 1.08, fade(t, 2900, 4300), sz);
-  bubble(ctx, 'De data asta e sigur. Mai iau o cafea.', ox, cy - h * 1.28, ox + h * .05, cy - h * 1.15, fade(t, 4500, 7600), sz);
+  bubble(ctx, 'Anul trecut era altă „lună viitoare”.', ox, cy - h * 1.28, ox + h * .05, cy - h * 1.15, fade(t, 4400, 5600), sz);
+  bubble(ctx, 'Și asta când vine?', ox + h * .6, cy - h * 1.28, ox + h * .58, cy - h * 1.08, fade(t, 5700, 6700), sz);
+  bubble(ctx, 'Când se ieftinește cafeaua la Petrom.', ox, cy - h * 1.28, ox + h * .05, cy - h * 1.15, fade(t, 6800, 8800), sz);
 }
 
 /* ───────── scene: spinning the patrol car (seen from above) ───────── */
@@ -360,7 +371,9 @@ function sceneSpin(ctx, t, W, H, sz) {
   tag(ctx, castName('spin'), W / 2, H * .42, sz);
   bubble(ctx, 'Echipajul 5, unde sunteți?', W / 2, H * .37, W * .9, H * .2, fade(t, 600, 2200), sz);
   bubble(ctx, 'În sens giratoriu!', W / 2, H * .37, W / 2, H * .44, fade(t, 2400, 4200), sz);
-  bubble(ctx, 'Verificam direcția. Merge.', W / 2, H * .37, W / 2, H * .44, fade(t, 5300, 7600), sz);
+  bubble(ctx, 'Acolo nu e sens giratoriu!', W / 2, H * .37, W * .9, H * .2, fade(t, 4400, 5600), sz);
+  bubble(ctx, 'Acum este!', W / 2, H * .37, W / 2, H * .44, fade(t, 5700, 6800), sz);
+  bubble(ctx, 'Și dacă vine cineva, îi dăm prioritate. Din dreapta. Și din stânga. Și din dreapta.', W / 2, H * .37, W / 2, H * .44, fade(t, 6900, 8800), sz);
 }
 
 /* ───────── scene: on the phone with the hospital doctor ───────── */
@@ -388,7 +401,9 @@ function sceneDoctor(ctx, t, W, H, sz) {
   tag(ctx, castName('doctor'), W * .25, y - h * 1.12, sz); tag(ctx, 'Doctorița de gardă', W * .78, y - h * 1.08, sz, '#9CFFC0');
   bubble(ctx, 'Cum ați spus că vă numiți?', W * .7, y - h * 1.3, W * .75, y - h * 1.1, fade(t, 400, 1900), sz);
   bubble(ctx, 'Fasui, doamna, Fasui! De la fasole!', W * .3, y - h * 1.3, W * .25, y - h * 1.14, fade(t, 2100, 4100), sz);
-  bubble(ctx, 'Aaa, și cu ciolan?', W * .7, y - h * 1.3, W * .75, y - h * 1.1, fade(t, 4300, 7600), sz);
+  bubble(ctx, 'Aaa! Cu ciolan sau fără?', W * .7, y - h * 1.3, W * .75, y - h * 1.1, fade(t, 4300, 5500), sz);
+  bubble(ctx, 'Doamnă, vă sun pentru un rănit!', W * .3, y - h * 1.3, W * .25, y - h * 1.14, fade(t, 5600, 6800), sz);
+  bubble(ctx, 'Atunci cu ciolan. Pentru proteine.', W * .7, y - h * 1.3, W * .75, y - h * 1.1, fade(t, 6900, 8800), sz);
 }
 
 /* ───────── scene: the roadside stop with a card reader ───────── */
@@ -403,7 +418,10 @@ function sceneBribe(ctx, t, W, H, sz) {
   ctx.fillStyle = (t % 600) < 300 ? '#3ee07a' : '#164a2a'; ctx.fillRect(ox - h * .185, cy - h * .64, h * .11, h * .06);
   bubble(ctx, '200 la băiatu’ sau amendă 2000?', ox, cy - h * 1.25, ox, cy - h * 1.02, fade(t, 500, 2600), sz);
   bubble(ctx, 'Merge și contactless?', W * .3, cy - h * 1.25, cx + L * .45, cy - L * .3, fade(t, 2800, 4300), sz);
-  bubble(ctx, 'Merge. Bonul vi-l dau la anul.', ox, cy - h * 1.25, ox, cy - h * 1.02, fade(t, 4500, 7600), sz);
+  if (t > 4400 && t < 5600) { ctx.fillStyle = '#ff3b3b'; ctx.font = `900 ${sz}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('✕ RESPINS', ox - h * .13, cy - h * .74); }
+  bubble(ctx, '„Tranzacție respinsă: fonduri insuficiente.”', ox, cy - h * 1.25, ox - h * .13, cy - h * .7, fade(t, 4400, 5600), sz);
+  bubble(ctx, 'Nicio problemă. Avem și rate fără dobândă. 24 de luni.', ox, cy - h * 1.25, ox, cy - h * 1.02, fade(t, 5700, 7000), sz);
+  bubble(ctx, 'Și primesc puncte de fidelitate?', W * .3, cy - h * 1.25, cx + L * .45, cy - L * .3, fade(t, 7100, 8800), sz);
 }
 
 /* ───────── scene: the masked agent fines Amadeus at the shop ───────── */
@@ -419,7 +437,10 @@ function sceneSwat(ctx, t, W, H, sz) {
   tag(ctx, castName('swat'), mx, g - 4 - h * 1.07, sz, '#4D94FF');
   bubble(ctx, 'Amendă: cerșit fără autorizație!', mx + h * .3, g - h * 1.25, mx + h * .05, g - h * 1.0, fade(t, 1300, 3000), sz);
   bubble(ctx, 'Ai un leu, tatiii? S-o plătesc.', ax, g - h * 1.25, ax, g - h * 1.0, fade(t, 3200, 5000), sz);
-  bubble(ctx, '...Am doar card. Ai POS?', mx + h * .3, g - h * 1.25, mx + h * .05, g - h * 1.0, fade(t, 5200, 7600), sz);
+  bubble(ctx, '...Am doar card. Ai POS?', mx + h * .3, g - h * 1.25, mx + h * .05, g - h * 1.0, fade(t, 5100, 6300), sz);
+  bubble(ctx, 'Am. Contactless sau cu chip?', ax, g - h * 1.25, ax, g - h * 1.0, fade(t, 6400, 7500), sz);
+  if (t > 6400) { ctx.fillStyle = '#1f2937'; ctx.fillRect(ax + h * .22, g - h * .7, h * .12, h * .17); ctx.fillStyle = (t % 600) < 300 ? '#3ee07a' : '#164a2a'; ctx.fillRect(ax + h * .235, g - h * .68, h * .09, h * .05); }
+  bubble(ctx, 'Tatiii... ai și chitanță?', mx + h * .3, g - h * 1.25, mx + h * .05, g - h * 1.0, fade(t, 7600, 8800), sz);
 }
 
 /* ───────── scene: "I've got a deal" (watches inside the coat) ───────── */
@@ -440,7 +461,9 @@ function sceneWatch(ctx, t, W, H, sz) {
   ctx.strokeStyle = '#1c2230'; ctx.lineWidth = h * .08; ctx.beginPath(); ctx.moveTo(cx - h * .05, y - h * .34); ctx.lineTo(cx - h * .05, y); ctx.moveTo(cx + h * .05, y - h * .34); ctx.lineTo(cx + h * .05, y); ctx.stroke();
   bubble(ctx, 'Am o combinație: vrei un ceas de 1000 de lei? Ți-l dau cu 200.', ox, y - h * 1.22, ox, y - h * 1.02, fade(t, 800, 3200), sz);
   bubble(ctx, 'E original?', cx + h * .3, y - h * 1.22, cx, y - h * 1.02, fade(t, 3400, 4600), sz);
-  bubble(ctx, 'Original. Merge și când stă.', ox, y - h * 1.22, ox, y - h * 1.02, fade(t, 4800, 7600), sz);
+  bubble(ctx, 'Original. Merge și când stă.', ox, y - h * 1.22, ox, y - h * 1.02, fade(t, 4800, 6000), sz);
+  bubble(ctx, 'Și de ce scrie pe el „ROLAX”?', cx + h * .3, y - h * 1.22, cx, y - h * 1.02, fade(t, 6100, 7300), sz);
+  bubble(ctx, 'E ediție limitată. Pentru Moldova.', ox, y - h * 1.22, ox, y - h * 1.02, fade(t, 7400, 8800), sz);
 }
 
 export const SCENES = { fridge: sceneFridge, radiation: sceneRadiation, call: sceneCall, dispatch: sceneDispatch, pension: scenePension, spin: sceneSpin, doctor: sceneDoctor, bribe: sceneBribe, swat: sceneSwat, watch: sceneWatch };
@@ -473,7 +496,7 @@ export function playScene(canvas, name, { onTitle } = {}) {
         ctx.strokeStyle = `rgba(77,148,255,${.8 * (1 - q)})`; ctx.lineWidth = 3 * (1 - q) + .5;
         ctx.beginPath(); ctx.ellipse(W / 2, H * .13 + 90, 40 + q * W * .7, (40 + q * W * .7) * .45, 0, 0, TAU); ctx.stroke();
       }
-      stamp(ctx, STAMPS[name] || '', W, H, t - (END - 1700));
+      stamp(ctx, STAMPS[name] || '', W, H, t - (END - 1500));
       if (!titled && t > TITLE) { titled = true; onTitle?.(); }
       if (t >= END) { finish(); return; }
       raf = requestAnimationFrame(frame);

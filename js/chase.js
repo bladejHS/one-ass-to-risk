@@ -10,7 +10,7 @@ export const ease = t => 1 - Math.pow(1 - clamp(t), 3);
 export const easeIO = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
 
 // timeline (ms)
-export const T = { chase: 300, brake: 2500, stop: 3900, walk: 4200, title: 4000, door: 4300, team: 4550, end: 8600 };
+export const T = { chase: 300, brake: 2500, stop: 3900, walk: 4200, title: 4000, door: 4300, team: 4550, end: 10200 };
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
@@ -550,8 +550,10 @@ export function playChase(canvas, { onTitle } = {}) {
         const ox = polXe + L * .9 + (civXe + L * .38 - (polXe + L * .9)) * w;
         officer(ctx, ox, carY + 2, L * .52, (t - T.walk) / 110 * (w < 1 ? 1 : 0), civXe + L * .55, carY - L * .3, true);
         const sz = Math.max(15, Math.min(22, L * .1));
-        const fa = t < 5600 ? 0 : Math.min(1, (t - 5600) / 160, (T.end - t) / 160);
-        bubble(ctx, 'Bună seara! Știți de ce v-am oprit? Nici noi.', ox, carY - L * .62, ox + L * .05, carY - L * .5, fa, sz);
+        const fd = (a, b) => (t < a || t > b ? 0 : Math.min(1, (t - a) / 160, (b - t) / 160));
+        bubble(ctx, 'Bună seara! Știți de ce v-am oprit? Nici noi.', ox, carY - L * .62, ox + L * .05, carY - L * .5, fd(5600, 6900), sz);
+        bubble(ctx, 'Atunci pot să plec?', civXe + L * .6, carY - L * .62, civXe + L * .55, carY - L * .3, fd(7000, 7900), sz);
+        bubble(ctx, 'Nu. Am chemat elicopterul, mascații și duba. Acum stați.', ox, carY - L * .62, ox + L * .05, carY - L * .5, fd(8000, 10000), sz);
       }
       // the helicopter comes in from the right with its searchlight, sweeps the chase, then locks on the car
       if (t > 1300) {
@@ -593,7 +595,7 @@ export function playChase(canvas, { onTitle } = {}) {
         ctx.beginPath(); ctx.ellipse(W / 2, H * .13 + 90, 40 + q * W * .7, (40 + q * W * .7) * .45, 0, 0, TAU); ctx.stroke();
       }
 
-      stamp(ctx, 'DOSAR ÎNCHIS: ȘOFERUL VENEA DE LA NAȘUL', W, H, t - (T.end - 1500));
+      stamp(ctx, 'DOSAR ÎNCHIS: ȘOFERUL VENEA DE LA NAȘUL', W, H, t - (T.end - 1300));
       if (!titled && t > T.title) { titled = true; onTitle?.(); }
       if (t >= T.end) { finish(); return; }
       raf = requestAnimationFrame(frame);
