@@ -4,7 +4,8 @@
 import { TAU, ease, easeIO, lights, bubble, officer, car, swat, beam, amadeus, shop, stamp } from './chase.js';
 import { S } from './store.js';
 
-const TITLE = 4700, END = 10400;
+// the logo comes only after the scene, on black (2026-12-02: it must not cover the action)
+const TITLE = 1e9, END = 10400;
 /** The punchline stamp of each scene. */
 const STAMPS = { fridge: 'PROCES-VERBAL: SUSPECTUL A FUGIT PRIN CONGELATOR', radiation: 'CAZ REZOLVAT: S-A SCHIMBAT PAROLA LA WI-FI', call: 'INTERVENȚIE FINALIZATĂ: 3 PORȚII DE CIORBĂ', dispatch: 'MISIUNE ÎNDEPLINITĂ: 300 G PARIZER, PÂINEA S-A TERMINAT', pension: 'PENSIONARE AMÂNATĂ: AL 7-LEA AN LA RÂND', spin: 'RAPORT: DIRECȚIA MERGE. ECHIPAJUL NU PREA', doctor: 'DIAGNOSTIC: FASOLE CU CIOLAN', bribe: 'BON FISCAL: ÎN CURS DE EMITERE (2031)', swat: 'AMENDĂ ACHITATĂ: 1 LEU, ÎN 12 RATE', watch: 'CEAS CONFISCAT: ARATĂ ORA EXACTĂ DE DOUĂ ORI PE ZI' };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));

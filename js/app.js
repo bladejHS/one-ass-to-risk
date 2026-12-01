@@ -137,9 +137,10 @@ function splash() {
     // 2026-12-02: the openings take turns, a different one at every launch
     const LIST = ['chase', 'fridge', 'radiation', 'call', 'dispatch', 'pension', 'spin', 'doctor', 'bribe', 'swat', 'watch'];
     let n = 0; try { n = (+localStorage.getItem('ws:scene') || 0) % LIST.length; localStorage.setItem('ws:scene', String(n + 1)); } catch { /* */ }
-    const name = LIST[n]; const onTitle = () => el.classList.add('play');
+    // the logo never covers the scene: it comes on black once the scene is over
+    const name = LIST[n]; const onTitle = () => {};
     (name === 'chase' ? import('./chase.js').then(({ playChase }) => playChase(cv, { onTitle })) : import('./scenes.js').then(({ playScene }) => playScene(cv, name, { onTitle })))
-      .then(() => setTimeout(done, 250))
+      .then(() => { el.classList.add('ending', 'play'); setTimeout(done, 2000); })
       .catch(() => { el.classList.add('play'); setTimeout(done, 1850); });
   });
 }

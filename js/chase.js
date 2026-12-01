@@ -10,7 +10,7 @@ export const ease = t => 1 - Math.pow(1 - clamp(t), 3);
 export const easeIO = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
 
 // timeline (ms)
-export const T = { chase: 300, brake: 2500, stop: 3900, walk: 4200, title: 4000, door: 4300, team: 4550, end: 10200 };
+export const T = { chase: 300, brake: 2500, stop: 3900, walk: 4200, title: 1e9, door: 4300, team: 4550, end: 10200 };
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
