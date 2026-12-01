@@ -246,6 +246,8 @@ export function viewSettings() {
       <label class="fld"><span>Scena de la Petrom (pensia)</span><input class="field" data-cast="pension" value="${esc(s.cast?.pension || '')}" placeholder="Agent-șef principal" maxlength="50"></label>
       <label class="fld"><span>Scena cu mașina care se învârte</span><input class="field" data-cast="spin" value="${esc(s.cast?.spin || '')}" placeholder="Agentul de la volan" maxlength="50"></label>
       <label class="fld"><span>Scena cu doctorița</span><input class="field" data-cast="doctor" value="${esc(s.cast?.doctor || '')}" placeholder="Agentul de serviciu" maxlength="50"></label>
+      <label class="fld"><span>Scena cu 112: fiul</span><input class="field" data-cast="son" value="${esc(s.cast?.son || '')}" placeholder="Fiul, 34 de ani" maxlength="50"></label>
+      <label class="fld"><span>Scena cu 112: mama</span><input class="field" data-cast="mum" value="${esc(s.cast?.mum || '')}" placeholder="Mama" maxlength="50"></label>
       <label class="fld"><span>Mascatul care-l amendează pe Amadeus</span><input class="field" data-cast="swat" value="${esc(s.cast?.swat || '')}" placeholder="Agent ${esc(S.profile.nume || '')}" maxlength="50"></label>
       <p class="muted small">Numele le scrii tu și rămân doar pe telefonul tău. Apar deasupra personajelor din calendar și din scenele de la deschidere.</p></section>
     <section class="card"><div class="card-head"><h2>Tipuri de tură</h2></div>${typeEditor()}<button class="btn ghost wide" data-act="t-add">${ic('plus')} Tip nou</button></section>

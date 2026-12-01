@@ -196,29 +196,37 @@ function mum(ctx, x, y, h, t) {
   ctx.restore();
 }
 function sceneCall(ctx, t, W, H, sz) {
-  const floor = room(ctx, W, H, t, { wall: '#1a1722', winX: W * .37, lampX: W * .5, siren: t > 3900 });
+  const floor = room(ctx, W, H, t, { wall: '#1a1722', winX: W * .37, lampX: W * .5, siren: t > 5200 });
   const h = Math.min(H * .3, W * .64);
-  const calling = t > 2300;
-  son(ctx, W * .28, floor, h, t, calling);
-  mum(ctx, W * .72, floor, h * .94, t);
-  // the shouting: jagged red sparks between them
-  if (!calling) for (let i = 0; i < 5; i++) { const q = ((t / 400) + i / 5) % 1; ctx.fillStyle = `rgba(255,80,80,${.7 * (1 - q)})`; ctx.font = `900 ${sz}px sans-serif`; ctx.fillText(['!', '#', '?!', '@', '!!'][i], W * (.4 + .2 * Math.sin(i * 2.3)), floor - h * (.9 + q * .3)); }
-  bubble(ctx, 'Lasă-mă în pace!', W * .3, floor - h * 1.15, W * .28, floor - h * 1, fade(t, 300, 1300), sz);
-  bubble(ctx, 'Nu pleci până nu mănânci ciorba!', W * .62, floor - h * 1.3, W * .72, floor - h * .98, fade(t, 1100, 2300), sz);
+  const calling = t > 2650 && t < 5700;
+  son(ctx, W * .24, floor, h, t, calling);
+  mum(ctx, W * .62, floor, h * .94, t);
+  tag(ctx, castName('son'), W * .24, floor - h * 1.0, sz);
+  tag(ctx, castName('mum'), W * .62, floor - h * .98, sz, '#F9A8D4');
+  // the shouting: jagged red signs between them, while they argue
+  if (t < 2650 || (t > 7600 && t < 8300)) for (let i = 0; i < 6; i++) { const q = ((t / 380) + i / 6) % 1; ctx.fillStyle = `rgba(255,80,80,${.75 * (1 - q)})`; ctx.font = `900 ${sz * 1.1}px sans-serif`; ctx.fillText(['!', '#', '?!', '@', '!!', '%'][i], W * (.36 + .16 * Math.sin(i * 2.3)), floor - h * (.85 + q * .35)); }
   // the call
   if (calling) {
-    const a = fade(t, 2300, 7600);
-    ctx.save(); ctx.globalAlpha = a; const bx = W * .28 + h * .18, by = floor - h * 1.02;
-    ctx.fillStyle = '#0B1B33'; ctx.beginPath(); ctx.roundRect(bx, by, 92, 40, 12); ctx.fill(); ctx.strokeStyle = '#4D94FF'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.font = `900 ${22}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('112', bx + 46, by + 21); ctx.restore();
+    const a = fade(t, 2650, 5700);
+    ctx.save(); ctx.globalAlpha = a; const bx = W * .24 + h * .16, by = floor - h * 1.0;
+    ctx.fillStyle = '#0B1B33'; ctx.beginPath(); ctx.roundRect(bx, by, 80, 36, 12); ctx.fill(); ctx.strokeStyle = '#4D94FF'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = `900 ${20}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('112', bx + 40, by + 19); ctx.restore();
   }
-  bubble(ctx, 'Alo, 112? Mă ceartă mama!', W * .4, floor - h * 1.2, W * .4, floor - h * 1.04, fade(t, 2500, 3900), sz);
-  { const k = ease((t - 5000) / 900);
-    if (k > 0) { officer(ctx, W * 1.15 - W * .2 * k, floor, h * .92, k < 1 ? t / 90 : 0, 0, 0, false); partner(ctx, W * 1.35 - W * .24 * k, floor, h * .9, { walk: k < 1 ? t / 85 : 0 }); }
-    bubble(ctx, 'Am venit. Cine-i agresorul?', W * .55, floor - h * 1.3, W * .95, floor - h * 1.0, fade(t, 5900, 6800), sz);
-    bubble(ctx, 'Doamnă, ne dați și nouă o ciorbă? Cu smântână?', W * .62, floor - h * 1.3, W * .92, floor - h * 1.0, fade(t, 6900, 8800), sz); }
-  bubble(ctx, '(din telefon) Câți ani aveți, domnule?', W * .5, floor - h * 1.25, W * .4, floor - h * 1.04, fade(t, 4000, 4800), sz);
-  bubble(ctx, '34. Dar ea are 61 și e mai puternică!', W * .4, floor - h * 1.2, W * .33, floor - h * 1.0, fade(t, 4900, 5800), sz);
+  const top = floor - h * 1.32;
+  bubble(ctx, 'Lasă-mă în pace, am 34 de ani!', W * .3, top, W * .24, floor - h * 1.12, fade(t, 300, 1400), sz);
+  bubble(ctx, 'Și ce? Tot nu ți-ai făcut patul!', W * .6, top, W * .62, floor - h * 1.1, fade(t, 1500, 2600), sz);
+  bubble(ctx, 'Alo, 112? Mă ceartă mama!', W * .35, top, W * .24, floor - h * 1.12, fade(t, 2700, 3700), sz);
+  bubble(ctx, '(din telefon) Câți ani aveți, domnule?', W * .5, top, W * .24 + h * .3, floor - h * 1.0, fade(t, 3800, 4600), sz);
+  bubble(ctx, '34. Dar ea are 61 și e mai puternică!', W * .35, top, W * .24, floor - h * 1.12, fade(t, 4700, 5600), sz);
+  bubble(ctx, 'Și să le spui că n-ai mâncat nici ciorba!', W * .6, top, W * .62, floor - h * 1.1, fade(t, 5700, 6600), sz);
+  { const k = ease((t - 5800) / 900);
+    if (k > 0) { officer(ctx, W * 1.18 - W * .24 * k, floor, h * .92, k < 1 ? t / 90 : 0, 0, 0, false); partner(ctx, W * 1.38 - W * .27 * k, floor, h * .9, { walk: k < 1 ? t / 85 : 0 }); }
+    bubble(ctx, 'Am venit. Cine-i agresorul?', W * .7, top, W * .94, floor - h * 1.0, fade(t, 6700, 7500), sz);
+    // both point at each other at the same moment
+    if (t > 7600 && t < 8300) { const a = fade(t, 7600, 8300);
+      bubble(ctx, 'EA!', W * .2, floor - h * 1.15, W * .24, floor - h * 1.0, a, sz * 1.3);
+      bubble(ctx, 'EL!', W * .66, floor - h * 1.15, W * .62, floor - h * .98, a, sz * 1.3); }
+    bubble(ctx, 'Bun. Amândoi la masă. Noi luăm câte o ciorbă și închidem dosarul.', W * .55, top, W * .94, floor - h * 1.0, fade(t, 8400, 10200), sz); }
 }
 
 /* ───────── scene 4: dispatcher Mitică and the bologna ───────── */
@@ -287,7 +295,7 @@ function sceneDispatch(ctx, t, W, H, sz) {
 
 /* ───────── shared bits for the street scenes ───────── */
 /** Character names come from Setări (on the phone only); the published app has only role labels. */
-export const CAST = { pension: 'Agent-șef principal', spin: 'Agentul de la volan', doctor: 'Agentul de serviciu', swat: '' };
+export const CAST = { pension: 'Agent-șef principal', spin: 'Agentul de la volan', doctor: 'Agentul de serviciu', swat: '', son: 'Fiul, 34 de ani', mum: 'Mama' };
 const castName = k => { try { const v = (S.settings?.cast?.[k] || '').trim(); if (v) return v; if (k === 'swat') return S.profile?.nume ? `Agent ${S.profile.nume}` : 'Agentul mascat'; } catch { /* */ } return CAST[k] || ''; };
 function tag(ctx, text, x, y, sz, col = '#E8B94F') {
   ctx.save(); ctx.font = `800 ${Math.max(11, sz * .72)}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
