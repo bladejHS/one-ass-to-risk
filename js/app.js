@@ -134,7 +134,12 @@ function splash() {
   return new Promise(res => {
     const done = () => { if (el.classList.contains('out')) return; cv._stop?.(); el.classList.add('out'); res(); setTimeout(() => el.remove(), 700); };
     el.addEventListener('click', done);
-    import('./chase.js').then(({ playChase }) => playChase(cv, { onTitle: () => el.classList.add('play') }).then(() => setTimeout(done, 250)))
+    // 2026-12-02: the openings take turns, a different one at every launch
+    const LIST = ['chase', 'fridge', 'radiation', 'call'];
+    let n = 0; try { n = (+localStorage.getItem('ws:scene') || 0) % LIST.length; localStorage.setItem('ws:scene', String(n + 1)); } catch { /* */ }
+    const name = LIST[n]; const onTitle = () => el.classList.add('play');
+    (name === 'chase' ? import('./chase.js').then(({ playChase }) => playChase(cv, { onTitle })) : import('./scenes.js').then(({ playScene }) => playScene(cv, name, { onTitle })))
+      .then(() => setTimeout(done, 250))
       .catch(() => { el.classList.add('play'); setTimeout(done, 1850); });
   });
 }

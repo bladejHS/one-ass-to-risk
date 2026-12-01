@@ -4,10 +4,10 @@
 // driver's window with a flashlight. Generic patrol car: white with a blue band, no crest or official lettering.
 // playChase(canvas) → Promise that resolves when the scene is over (or skipped with stop()).
 
-const TAU = Math.PI * 2;
+export const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-const ease = t => 1 - Math.pow(1 - clamp(t), 3);
-const easeIO = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+export const ease = t => 1 - Math.pow(1 - clamp(t), 3);
+export const easeIO = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
 
 // timeline (ms)
 export const T = { chase: 300, brake: 2500, stop: 3900, walk: 4200, title: 4000, door: 4300, team: 4550, end: 7600 };
@@ -27,7 +27,7 @@ function makeSkyline(seed, span, minH, maxH, wMin, wMax) {
   return out;
 }
 
-function lights(t) {
+export function lights(t) {
   // two quick flashes red, then two blue, every 640 ms
   const p = t % 640;
   const red = (p < 70 || (p > 140 && p < 210)) ? 1 : 0;
@@ -225,7 +225,7 @@ function beam(ctx, x, y, L, a) {
 }
 
 /** The officer: a silhouette with cap, walking (phase), flashlight pointed at (tx, ty). */
-function officer(ctx, x, y, h, phase, tx, ty, on) {
+export function officer(ctx, x, y, h, phase, tx, ty, on) {
   if (on) {
     const hx = x + h * .16, hy = y - h * .56;
     const ang = Math.atan2(ty - hy, tx - hx);
@@ -284,14 +284,20 @@ function oldMan(ctx, x, y, h, run, pull, hx, hy) {
 }
 
 /** A speech bubble with a tail pointing at (px, py). */
-function bubble(ctx, text, x, y, px, py, a, size) {
-  ctx.save(); ctx.globalAlpha = a;
+export function bubble(ctx, text, x, y, px, py, a, size) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'left';
   ctx.font = `800 ${size}px 'Plus Jakarta Sans', system-ui, sans-serif`;
-  const w = ctx.measureText(text).width + size * 1.4, h = size * 2;
-  const bx = Math.max(8, Math.min(x - w / 2, ctx.canvas.clientWidth - w - 8)), by = y - h;
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(bx, by, w, h, h / 2); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(Math.min(Math.max(px, bx + 18), bx + w - 18) - 8, by + h - 1); ctx.lineTo(px, py); ctx.lineTo(Math.min(Math.max(px, bx + 18), bx + w - 18) + 8, by + h - 1); ctx.fill();
-  ctx.fillStyle = '#0B1B33'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + size * .7, by + h / 2 + 1);
+  // wrap to the screen width, so a long line never runs off the phone
+  const max = ctx.canvas.clientWidth - 24 - size * 1.4, lines = [];
+  for (const word of text.split(' ')) { const l = lines.length ? `${lines.at(-1)} ${word}` : word; if (lines.length && ctx.measureText(l).width > max) lines.push(word); else if (lines.length) lines[lines.length - 1] = l; else lines.push(word); }
+  const lh = size * 1.25, w = Math.max(...lines.map(l => ctx.measureText(l).width)) + size * 1.4, h = lines.length * lh + size * .75;
+  const bx = Math.max(12, Math.min(x - w / 2, ctx.canvas.clientWidth - w - 12)), by = y - h;
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(bx, by, w, h, Math.min(h / 2, size)); ctx.fill();
+  const tx = Math.min(Math.max(px, bx + 18), bx + w - 18);
+  ctx.beginPath(); ctx.moveTo(tx - 8, by + h - 1); ctx.lineTo(px, py); ctx.lineTo(tx + 8, by + h - 1); ctx.fill();
+  ctx.fillStyle = '#0B1B33'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  lines.forEach((l, i) => ctx.fillText(l, bx + size * .7, by + size * .375 + lh * (i + .5) + 1));
   ctx.restore();
 }
 
