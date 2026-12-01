@@ -7,7 +7,7 @@ import { bars, donut, legend, line, ring } from '../charts.js';
 import { $, $$, esc, fmtH, toast, haptic, actions, ui, nav, openSheet, closeSheet, repaint, confirmSheet, busy, download, loadScript } from '../core.js';
 import { ic } from '../icons.js';
 import { meritsSection } from './merits.js';
-import { setDay, setShift, isSwapped, timeLabel, status, dur, relDay, dShort, firstName, avatar, chip, pageHead, monthNav, empty, tasksHTML, noteCard, addNote, delNote, unread } from './shared.js';
+import { fullName, setDay, setShift, isSwapped, timeLabel, status, dur, relDay, dShort, firstName, avatar, chip, pageHead, monthNav, empty, tasksHTML, noteCard, addNote, delNote, unread } from './shared.js';
 
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const now = () => new Date();
@@ -111,7 +111,7 @@ function calMonth(y, m) {
       ${isForced(k) ? '<span class="c-force">F</span>' : ''}</button>`);
   }
   const p = pontaj(y, m);
-  const sel = ui.sel && ui.sel.startsWith(key(y, m, 1).slice(0, 7)) ? ui.sel : null;
+  const sel = ui.sel && ui.sel.startsWith(key(y, m, 1).slice(0, 7)) ? ui.sel : (tk.startsWith(key(y, m, 1).slice(0, 7)) ? tk : null);
   return `${monthNav(y, m, 'calmonth')}
     ${calHero(y, m, p)}
     <div class="cal" id="cal"><div class="dow">${DOW_MON.map(d => `<span>${d}</span>`).join('')}</div><div class="grid">${cells.join('')}</div></div>
@@ -144,7 +144,25 @@ function calHero(y, m, p) {
     <div class="chh-ribbon" aria-hidden="true">${ribbon}</div>
   </section>`;
 }
+/** 2026-12-02 ("să apară și cine e schimbul 1/2/3"): everyone from the uploaded planning, grouped by the shift
+ *  they work that day, you included. Only working shifts; leave and days off are left out. */
+function crewHTML(k) {
+  if (!Object.keys(S.roster || {}).length) return '';
+  const groups = new Map();
+  const push = (id, name, me) => { const t = typeById(id); if (!t || !t.work) return; if (!groups.has(t.id)) groups.set(t.id, []); groups.get(t.id).push({ name, me }); };
+  if (S.shifts[k]) push(S.shifts[k], fullName() || 'Tu', true);
+  for (const [nm, days] of Object.entries(S.roster)) if (days[k]) push(days[k], nm, false);
+  const order = S.types.map(t => t.id);
+  const rows = [...groups.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([id, ps]) => { const t = typeById(id);
+    ps.sort((a, b) => (b.me - a.me) || a.name.localeCompare(b.name, 'ro'));
+    return `<div class="crew-row" style="--c:${t.color}"><div class="cr-t"><b>${esc(t.name)}</b><small>${t.start ? `${t.start}–${t.end}` : ''} · ${ps.length} ${ps.length === 1 ? 'polițist' : 'polițiști'}</small></div>
+      <div class="cr-n">${ps.map(p => `<span class="${p.me ? 'me' : ''}">${esc(p.me ? `${p.name} (tu)` : p.name)}</span>`).join('')}</div></div>`; }).join('');
+  return `<section class="crew"><h3>${ic('users')} Cine e pe schimburi</h3>${rows || '<p class="muted small">Nimeni din planificare nu lucrează în ziua asta.</p>'}</section>`;
+}
 function daySummary(k) {
+  return `<div class="day-sum-wrap">${dayCard(k)}${crewHTML(k)}</div>`;
+}
+function dayCard(k) {
   const s = shiftOf(k); const h = dayHours(k); const info = dayInfo(k);
   return `<button class="day-sum" data-go="tura/${k}" style="--c:${s ? s.t.color : '#94A3B8'}">
     <div class="ds-l"><b>${esc(cap(longDate(k)))}</b><span>${s ? `${esc(s.t.name)}${s.start ? ` · ${s.start}–${s.end}` : ''}` : 'Neplanificat'}${h.worked ? ` · ${fmtH(h.worked)} h` : ''}</span>
@@ -166,7 +184,7 @@ function calWeek() {
 function calDay() {
   const k = ui.sel && ui.cal && ui.sel.startsWith(key(ui.cal.y, ui.cal.m, 1).slice(0, 7)) ? ui.sel : (ui.cal && !todayKey().startsWith(key(ui.cal.y, ui.cal.m, 1).slice(0, 7)) ? key(ui.cal.y, ui.cal.m, 1) : todayKey());
   return `<div class="month-nav"><button class="icon-btn" data-act="calweek" data-d="-1" aria-label="Ziua anterioară">${ic('left')}</button><div class="mn-title"><b>${esc(cap(longDate(k)))}</b><small>${relDay(k)}</small></div><button class="icon-btn" data-act="calweek" data-d="1" aria-label="Ziua următoare">${ic('right')}</button></div>
-    ${shiftCard(k)}<section class="card"><div class="card-head"><h2>Task-uri</h2></div>${tasksHTML(k)}</section>`;
+    ${shiftCard(k)}${crewHTML(k)}<section class="card"><div class="card-head"><h2>Task-uri</h2></div>${tasksHTML(k)}</section>`;
 }
 
 actions.calview = el => { ui.calView = el.dataset.v; nav.refresh(0); };
@@ -181,7 +199,7 @@ actions.calday = el => {
   }
   if (ui.sel === k) { nav.go(`tura/${k}`); return; }
   ui.sel = k; $$('.cell.sel').forEach(c => c.classList.remove('sel')); el.classList.add('sel');
-  const old = $('.day-sum'); const html = daySummary(k);
+  const old = $('.day-sum-wrap'); const html = daySummary(k);
   if (old) old.outerHTML = html; else $('#cal').insertAdjacentHTML('afterend', html);
   haptic(4);
 };
