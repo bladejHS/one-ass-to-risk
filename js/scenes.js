@@ -1,10 +1,12 @@
 // WorkShift openings, part 2 (2026-12-02): short night-call scenes that take turns with the chase, one per launch.
 // Fictional characters only (no real names): the user asked for scenes from calls; real people's names were left out.
 // Each scene: playScene(canvas, draw, { onTitle }) → Promise, same title moment and skip as the chase.
-import { TAU, ease, easeIO, lights, bubble, officer, car, swat, beam, amadeus, shop } from './chase.js';
+import { TAU, ease, easeIO, lights, bubble, officer, car, swat, beam, amadeus, shop, stamp } from './chase.js';
 import { S } from './store.js';
 
-const TITLE = 4700, END = 7800;
+const TITLE = 4700, END = 9000;
+/** The punchline stamp of each scene. */
+const STAMPS = { fridge: 'PROCES-VERBAL: SUSPECTUL A FUGIT PRIN CONGELATOR', radiation: 'CAZ REZOLVAT: S-A SCHIMBAT PAROLA LA WI-FI', call: 'INTERVENȚIE FINALIZATĂ: 3 PORȚII DE CIORBĂ', dispatch: 'MISIUNE ÎNDEPLINITĂ: 300 G PARIZER, PÂINEA S-A TERMINAT', pension: 'PENSIONARE AMÂNATĂ: AL 7-LEA AN LA RÂND', spin: 'RAPORT: DIRECȚIA MERGE. ECHIPAJUL NU PREA', doctor: 'DIAGNOSTIC: FASOLE CU CIOLAN', bribe: 'BON FISCAL: ÎN CURS DE EMITERE (2031)', swat: 'AMENDĂ ACHITATĂ: 1 LEU, ÎN 12 RATE', watch: 'CEAS CONFISCAT: ARATĂ ORA EXACTĂ DE DOUĂ ORI PE ZI' };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const fade = (t, a, b, f = 160) => (t < a || t > b ? 0 : Math.min(1, (t - a) / f, (b - t) / f));
 
@@ -119,7 +121,7 @@ function sceneFridge(ctx, t, W, H, sz) {
       ctx.save(); ctx.globalAlpha = ga; ctx.font = `800 ${sz * .7}px 'Plus Jakarta Sans', sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#9CFFC0'; ctx.fillText('Poltergeist', gx, gy + h * .36); ctx.restore(); }
   }
   bubble(ctx, 'Doamne, alungă duhul din frigider!', W * .32, floor - h * 1.12, W * .3, floor - h * .98, fade(t, 500, 2600), sz);
-  bubble(ctx, 'Noi ce trecem în proces-verbal?', W * .6, floor - h * 1.25, W * .88, floor - h * 1.02, fade(t, 4150, 7600), sz);
+  bubble(ctx, 'Trecem: „duh fără acte, a refuzat legitimarea”.', W * .6, floor - h * 1.25, W * .88, floor - h * 1.02, fade(t, 4150, 7600), sz);
 }
 
 /* ───────── scene 2: "the neighbour irradiates me" ───────── */
@@ -471,6 +473,7 @@ export function playScene(canvas, name, { onTitle } = {}) {
         ctx.strokeStyle = `rgba(77,148,255,${.8 * (1 - q)})`; ctx.lineWidth = 3 * (1 - q) + .5;
         ctx.beginPath(); ctx.ellipse(W / 2, H * .13 + 90, 40 + q * W * .7, (40 + q * W * .7) * .45, 0, 0, TAU); ctx.stroke();
       }
+      stamp(ctx, STAMPS[name] || '', W, H, t - (END - 1700));
       if (!titled && t > TITLE) { titled = true; onTitle?.(); }
       if (t >= END) { finish(); return; }
       raf = requestAnimationFrame(frame);

@@ -10,7 +10,7 @@ export const ease = t => 1 - Math.pow(1 - clamp(t), 3);
 export const easeIO = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
 
 // timeline (ms)
-export const T = { chase: 300, brake: 2500, stop: 3900, walk: 4200, title: 4000, door: 4300, team: 4550, end: 7600 };
+export const T = { chase: 300, brake: 2500, stop: 3900, walk: 4200, title: 4000, door: 4300, team: 4550, end: 8600 };
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
@@ -284,6 +284,22 @@ function oldMan(ctx, x, y, h, run, pull, hx, hy) {
 }
 
 /** A speech bubble with a tail pointing at (px, py). */
+/** The punchline: a red rubber stamp that thumps down near the bottom, like on a report. q = time since it lands (ms). */
+export function stamp(ctx, text, W, H, q) {
+  if (q < 0) return;
+  const k = Math.min(1, q / 220), sc = 1.9 - .9 * (1 - Math.pow(1 - k, 3)), a = Math.min(1, q / 120);
+  const size = Math.max(13, Math.min(19, W * .04));
+  ctx.save(); ctx.translate(W / 2, H * .885); ctx.rotate(-.09); ctx.scale(sc, sc); ctx.globalAlpha = a * .95;
+  ctx.font = `900 ${size}px 'Plus Jakarta Sans', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const words = text.split(' '), lines = []; const max = W * .78;
+  for (const w of words) { const l = lines.length ? `${lines.at(-1)} ${w}` : w; if (lines.length && ctx.measureText(l).width > max) lines.push(w); else if (lines.length) lines[lines.length - 1] = l; else lines.push(w); }
+  const lh = size * 1.2, bw = Math.max(...lines.map(l => ctx.measureText(l).width)) + size * 1.6, bh = lines.length * lh + size * .9;
+  ctx.fillStyle = 'rgba(20,0,0,.55)'; ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+  ctx.strokeStyle = '#ff4747'; ctx.lineWidth = 3; ctx.strokeRect(-bw / 2, -bh / 2, bw, bh); ctx.lineWidth = 1.2; ctx.strokeRect(-bw / 2 + 5, -bh / 2 + 5, bw - 10, bh - 10);
+  ctx.fillStyle = '#ff5a5a'; lines.forEach((l, i) => ctx.fillText(l, 0, -bh / 2 + size * .45 + lh * (i + .5)));
+  ctx.restore();
+}
+
 export function bubble(ctx, text, x, y, px, py, a, size) {
   if (a <= 0) return;
   ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'left';
@@ -577,6 +593,7 @@ export function playChase(canvas, { onTitle } = {}) {
         ctx.beginPath(); ctx.ellipse(W / 2, H * .13 + 90, 40 + q * W * .7, (40 + q * W * .7) * .45, 0, 0, TAU); ctx.stroke();
       }
 
+      stamp(ctx, 'DOSAR ÎNCHIS: ȘOFERUL VENEA DE LA NAȘUL', W, H, t - (T.end - 1500));
       if (!titled && t > T.title) { titled = true; onTitle?.(); }
       if (t >= T.end) { finish(); return; }
       raf = requestAnimationFrame(frame);
