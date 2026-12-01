@@ -621,3 +621,21 @@ button.person { width: 100%; text-align: left; cursor: pointer; position: relati
 @keyframes grid-turn-r { from { opacity: 0; transform: perspective(900px) rotateY(-14deg) translateX(30px); } }
 @keyframes grid-turn-l { from { opacity: 0; transform: perspective(900px) rotateY(14deg) translateX(-30px); } }
 @media (prefers-reduced-motion: reduce) { .plan-title, .chh-glow, .chh-ring .pr, .chs, .chh-ribbon i, .cell, #view .cal .grid { animation: none !important; } .chh-glow { display: none; } }
+
+/* 2026-12-01: black base with blue (dark theme). Surfaces are near-black, blue lives in borders, glows and accents. */
+[data-theme="dark"] {
+  --bg: #000000; --surface: #0A0C11; --surface2: #10141C; --surface3: #171C27; --border: rgba(77, 148, 255, .14); --border2: rgba(77, 148, 255, .28);
+  --text: #F2F6FF; --text2: #A3B0C8; --text3: #66748F; --accent: #4D94FF; --accent-soft: rgba(30, 110, 255, .14);
+  --shadow: 0 1px 0 rgba(77, 148, 255, .06) inset, 0 10px 30px -14px rgba(0, 0, 0, .9); --shadow-l: 0 30px 70px -26px rgba(0, 0, 0, 1), 0 0 0 1px rgba(77, 148, 255, .12);
+  --glass: rgba(4, 6, 10, .8); --hero1: #0A2A6B; --hero2: #000; --navy: #02060F; --navy-d: #000;
+}
+[data-theme="dark"] .bg-fx { background: radial-gradient(700px 420px at 90% -8%, rgba(30, 110, 255, .22), transparent 60%), radial-gradient(500px 360px at -10% 105%, rgba(30, 110, 255, .1), transparent 60%); }
+[data-theme="dark"] .top { background: color-mix(in srgb, #000 82%, transparent); border-bottom: 1px solid rgba(77, 148, 255, .1); }
+[data-theme="dark"] .card { background: linear-gradient(180deg, #0B0E14, #07090D); }
+[data-theme="dark"] .cal { background: linear-gradient(180deg, #0B0E14, #050608); border-color: rgba(77, 148, 255, .16); }
+[data-theme="dark"] .cell:not(.has):not(.pad) { background: #0E1118; }
+[data-theme="dark"] .card.night { background: linear-gradient(160deg, #0B0E14, color-mix(in srgb, #6366F1 14%, #07090D)); }
+[data-theme="dark"] .cal-hero, [data-theme="dark"] .money-card, [data-theme="dark"] .im-card { background: radial-gradient(120% 90% at 100% 0%, rgba(30, 110, 255, .45) 0%, transparent 55%), linear-gradient(150deg, #071737, #000 75%); border: 1px solid rgba(77, 148, 255, .25); }
+[data-theme="dark"] .home-hero .hh-bg { background: radial-gradient(120% 100% at 85% 0%, rgba(30, 110, 255, .5), transparent 60%), linear-gradient(170deg, #061333, #000 80%); }
+[data-theme="dark"] .q-ic { box-shadow: 0 0 18px -6px rgba(30, 110, 255, .8); }
+[data-theme="dark"] #lock { background: radial-gradient(900px 600px at 50% 20%, #0A2A6B, #000 65%); }

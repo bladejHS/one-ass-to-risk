@@ -26,7 +26,7 @@ const EMPTY_PROFILE = {
 };
 const fresh = () => ({
   v: 1, types: JSON.parse(JSON.stringify(DEFAULT_TYPES)), shifts: {}, tasks: {}, days: {}, notes: {}, aliases: {}, prefName: '', created: Date.now(),
-  profile: { ...EMPTY_PROFILE }, settings: { theme: 'auto', countdown: true, onboarded: false, pin: false, notif: true },
+  profile: { ...EMPTY_PROFILE }, settings: { theme: 'dark', countdown: true, onboarded: false, pin: false, notif: true },
   team: [], swaps: [], leaves: [], recov: [], notifs: [], audit: [], roster: {}, payslips: {}, whPaid: {}, merits: {},
 });
 
@@ -35,6 +35,8 @@ function valid(o) { return o && o.v === 1 && Array.isArray(o.types) && o.shifts 
 function migrate(o) {
   const f = fresh();
   for (const k of Object.keys(f)) if (o[k] == null) o[k] = f[k];
+  // 2026-12-01, the user: "fă aplicația neagră la bază cu ceva albastru" → black is the default look (once)
+  if (!o.settings.blackV1) { if (o.settings.theme === 'auto') o.settings.theme = 'dark'; o.settings.blackV1 = true; }
   if (!o.types.length) o.types = JSON.parse(JSON.stringify(DEFAULT_TYPES));
   // the "8" shift is 08:00–16:00 (also fixes a type created earlier from an unknown "8" code)
   const eight = o.types.find(t => t.id === 'T8' || String(t.code).trim() === '8');

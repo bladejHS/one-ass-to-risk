@@ -10,7 +10,7 @@ const ease = t => 1 - Math.pow(1 - clamp(t), 3);
 const easeIO = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
 
 // timeline (ms)
-export const T = { chase: 300, brake: 2500, stop: 3900, walk: 4200, title: 4000, end: 6000 };
+export const T = { chase: 300, brake: 2500, stop: 3900, walk: 4200, title: 4000, door: 4300, team: 4550, end: 7200 };
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
@@ -131,6 +131,15 @@ function van(ctx, x, y, L, o) {
   const glass = (pts) => { ctx.beginPath(); pts.forEach(([u, v], i) => { const [px, py] = P(u, v); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.closePath(); ctx.fillStyle = '#05080e'; ctx.fill(); ctx.strokeStyle = 'rgba(120,150,200,.18)'; ctx.stroke(); };
   glass([[.66, -.43], [.77, -.43], [.84, -.31], [.66, -.31]]);
   glass([[.1, -.43], [.6, -.43], [.6, -.31], [.1, -.31]]);
+  if (o.door) {
+    // the sliding door opens back over the side: a dark opening with a little blue light inside
+    const w = .26 * o.door;
+    const [ix, iy] = P(.37, -.44); const ig = ctx.createLinearGradient(ix, iy, ix, y - L * .09);
+    ig.addColorStop(0, 'rgba(40,90,180,.35)'); ig.addColorStop(1, '#000');
+    ctx.fillStyle = ig; ctx.fillRect(ix, iy, L * w, L * .35);
+    ctx.fillStyle = '#0c0e12'; ctx.fillRect(...P(.37 - w, -.44), L * .26, L * .35);
+    ctx.strokeStyle = 'rgba(150,180,230,.3)'; ctx.strokeRect(...P(.37 - w, -.44), L * .26, L * .35);
+  }
   ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(...P(.36, -.44)); ctx.lineTo(...P(.36, -.09)); ctx.moveTo(...P(.63, -.44)); ctx.lineTo(...P(.63, -.09)); ctx.stroke();
   // lamps + blue strobes
@@ -154,6 +163,35 @@ function van(ctx, x, y, L, o) {
     ctx.strokeStyle = '#11151b'; ctx.lineWidth = Math.max(1.2, r * .12);
     for (let k = 0; k < 6; k++) { const a = o.wheel + k * TAU / 6; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * r * .5, cy + Math.sin(a) * r * .5); ctx.stroke(); }
   }
+}
+
+/** A masked intervention officer: helmet, balaclava, plate carrier, rifle at the ready, walking right. */
+function swat(ctx, x, y, h, phase, rim) {
+  const sw = Math.sin(phase) * h * .1;
+  ctx.save();
+  ctx.fillStyle = '#040507'; ctx.strokeStyle = '#040507'; ctx.lineCap = 'round';
+  // legs (bent a little: moving low)
+  ctx.lineWidth = h * .11;
+  ctx.beginPath(); ctx.moveTo(x, y - h * .45); ctx.lineTo(x + sw * .6 + h * .03, y - h * .22); ctx.lineTo(x + sw, y);
+  ctx.moveTo(x, y - h * .45); ctx.lineTo(x - sw * .6 + h * .03, y - h * .22); ctx.lineTo(x - sw, y); ctx.stroke();
+  // torso with the vest, leaning forward
+  ctx.beginPath(); ctx.moveTo(x - h * .12, y - h * .44); ctx.lineTo(x - h * .1, y - h * .8); ctx.lineTo(x + h * .1, y - h * .82); ctx.lineTo(x + h * .14, y - h * .46); ctx.closePath(); ctx.fill();
+  // helmet + balaclava
+  ctx.beginPath(); ctx.arc(x + h * .03, y - h * .9, h * .095, Math.PI * .95, Math.PI * 2.05); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x - h * .045, y - h * .91, h * .14, h * .11, h * .03); ctx.fill();
+  ctx.fillStyle = 'rgba(120,170,255,.55)'; ctx.fillRect(x + h * .04, y - h * .885, h * .05, h * .014); // eye slit catching the strobes
+  // rifle at the ready, pointing ahead and down
+  ctx.strokeStyle = '#020203'; ctx.lineWidth = h * .045;
+  ctx.beginPath(); ctx.moveTo(x - h * .02, y - h * .66); ctx.lineTo(x + h * .42, y - h * .6); ctx.stroke();
+  ctx.lineWidth = h * .06; ctx.beginPath(); ctx.moveTo(x + h * .02, y - h * .7); ctx.lineTo(x + h * .14, y - h * .62); ctx.stroke(); // arm
+  if (rim) {
+    ctx.strokeStyle = 'rgba(90,150,255,.55)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(x + h * .03, y - h * .9, h * .095, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - h * .1, y - h * .8); ctx.lineTo(x - h * .12, y - h * .44); ctx.stroke();
+  }
+  // reflective strip on the back of the vest
+  ctx.fillStyle = 'rgba(200,215,240,.35)'; ctx.fillRect(x - h * .1, y - h * .7, h * .06, h * .1);
+  ctx.restore();
 }
 
 /** Headlight beam forward from the car's nose. */
@@ -286,7 +324,15 @@ export function playChase(canvas, { onTitle } = {}) {
         const vx = -VL * 1.3 + (civX - L * .02 + VL * 1.3) * vk;
         const vs = (t % 520) < 60 || ((t % 520) > 120 && (t % 520) < 180);
         beam(ctx, vx + VL, vy, VL, .7);
-        van(ctx, vx, vy, VL, { wheel: dist / (VL * .085) + vk * 40, strobe: vs, brake: vk > .6, wash: lb.red ? 'rgba(255,40,40,.08)' : lb.blue ? 'rgba(40,110,255,.1)' : null });
+        van(ctx, vx, vy, VL, { wheel: dist / (VL * .085) + vk * 40, strobe: vs, brake: vk > .6, door: ease((t - T.door) / 450), wash: lb.red ? 'rgba(255,40,40,.08)' : lb.blue ? 'rgba(40,110,255,.1)' : null });
+        // the team jumps out of the side door and fans out around the stopped car, one after another
+        const spots = [-.08, .22, .52, .84];
+        spots.forEach((sp, i) => {
+          const t1 = T.team + i * 230; if (t < t1) return;
+          const q = easeIO((t - t1) / 950);
+          const x0 = vx + VL * .5, x1 = civX + L * sp;
+          swat(ctx, x0 + (x1 - x0) * q, vy + 1, VL * .5, q < 1 ? (t - t1) / 85 : 0, vs || lb.blue);
+        });
       }
       beam(ctx, polXe + L, carY, L, 1);
       beam(ctx, civXe + L, carY, L, 1);

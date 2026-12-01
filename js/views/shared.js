@@ -39,7 +39,7 @@ export const dShort = k => { const d = parseKey(k); return `${d.getDate()} ${MON
 export const firstName = () => S.profile.prenume?.trim().split(/\s+/)[0] || '';
 export const fullName = () => [S.profile.prenume, S.profile.nume].filter(Boolean).join(' ').trim();
 export function avatar(size = 44) {
-  const p = S.profile; const ini = ((p.prenume || '?')[0] + (p.nume || '')[0] || '').toUpperCase();
+  const p = S.profile; const ini = (((p.prenume || '?')[0] || '') + ((p.nume || '')[0] || '')).toUpperCase();
   return p.foto ? `<img class="avatar" style="width:${size}px;height:${size}px" src="${p.foto}" alt="">` : `<span class="avatar ini" style="width:${size}px;height:${size}px;font-size:${size * 0.38}px">${esc(ini || '?')}</span>`;
 }
 export const chip = (t, small = false) => (t ? `<span class="tchip ${small ? 'sm' : ''}" style="--c:${t.color}">${esc(t.code)}</span>` : '');

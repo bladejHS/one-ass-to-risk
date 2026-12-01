@@ -308,7 +308,7 @@ export function setTheme(v, origin) {
 export function applyTheme() {
   const v = S.settings.theme; const dark = v === 'dark' || (v === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('meta[name="theme-color"]')?.setAttribute('content', dark ? '#041020' : '#071A35');
+  $('meta[name="theme-color"]')?.setAttribute('content', dark ? '#000000' : '#071A35');
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.settings.theme === 'auto') applyTheme(); });
 
