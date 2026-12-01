@@ -188,6 +188,7 @@ document.addEventListener('change', e => {
     const c = document.createElement('canvas'); const s = 256; c.width = c.height = s; const g = c.getContext('2d');
     const r = Math.max(s / img.width, s / img.height); const w = img.width * r, h = img.height * r; g.drawImage(img, (s - w) / 2, (s - h) / 2, w, h);
     S.profile.foto = c.toDataURL('image/jpeg', 0.85); audit('Fotografie de profil schimbată'); save(); toast('Fotografie salvată'); nav.refresh(0, true);
+    import('../cloud.js').then(m => { if (m.user()) m.syncUp().catch(() => {}); });
   }; img.src = URL.createObjectURL(f);
 });
 

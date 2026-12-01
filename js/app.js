@@ -9,6 +9,7 @@ import { viewSalary } from './views/salary.js';
 import { viewTeam, viewLeaves, viewRecov, viewProfile, viewSettings, viewNotifs, viewNotes, onboarding, register, lockScreen, applyTheme, setTheme } from './views/more.js';
 import { viewImp } from './views/import.js';
 import { viewMerits } from './views/merits.js';
+import { viewOnline, bootCloud } from './views/online.js';
 
 const TABS = [['home', 'home', 'Acasă'], ['cal', 'cal', 'Calendar'], ['pontaj', 'clock', 'Pontaj'], ['salariu', 'wallet', 'Salariu'], ['profil', 'user', 'Profil']];
 const ROUTES = {
@@ -27,6 +28,7 @@ const ROUTES = {
   notite: { back: 'profil', render: viewNotes, title: 'Notițe' },
   import: { back: 'home', render: viewImp, title: 'Încarcă' },
   merite: { back: 'home', render: viewMerits, title: 'Activități de merit' },
+  colegi: { back: 'home', render: viewOnline, title: 'Colegii online' },
 };
 const scrollMem = {};
 let depth = 0, lastRoute = null, hiddenAt = 0;
@@ -156,6 +158,6 @@ function splash() {
   render(0);
   await sp;
   if (!S.settings.onboarded) { await onboarding(); await register(); render(1); }
-  banner();
+  banner(); bootCloud();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

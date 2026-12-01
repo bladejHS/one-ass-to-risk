@@ -50,7 +50,7 @@ export function viewHome() {
     <button class="stat" data-go="cal"><span class="stat-ic green">${ic('palm')}</span><b data-count="${p.freeDays + p.recDays}">0</b><span>Zile libere</span></button>
     <button class="stat money" data-go="salariu"><span class="stat-ic gold">${ic('wallet')}</span>${sal.hasProfile ? `<b><span data-count="${sal.card}" data-fmt="lei">0</span> <small>lei</small></b><span>Îți intră în cont</span>` : `<b class="sm">Scanează fluturașul</b><span>pentru estimare</span>`}</button>
   </div>`;
-  const quick = [['cal', 'cal', 'Calendar'], ['pontaj', 'clock', 'Pontaj'], ['salariu', 'wallet', 'Salariu'], ['echipa', 'users', 'Echipă'], ['concedii', 'palm', 'Concedii'], ['merite', 'trophy', 'Merite'], ['rapoarte', 'chart', 'Rapoarte'], ['import', 'camera', 'Încarcă']];
+  const quick = [['cal', 'cal', 'Calendar'], ['pontaj', 'clock', 'Pontaj'], ['salariu', 'wallet', 'Salariu'], ['echipa', 'users', 'Echipă'], ['concedii', 'palm', 'Concedii'], ['merite', 'trophy', 'Merite'], ['rapoarte', 'chart', 'Rapoarte'], ['import', 'camera', 'Încarcă'], ['colegi', 'swap', 'Colegi online']];
   // weekly hours (this month)
   const weeks = []; let wk = null;
   for (let d = 1; d <= daysIn(y, m); d++) { const k = key(y, m, d); const dt = parseKey(k); if (!wk || monIndex(dt) === 0) { wk = { label: `${d}`, value: 0 }; weeks.push(wk); } wk.value += dayHours(k).worked; }
