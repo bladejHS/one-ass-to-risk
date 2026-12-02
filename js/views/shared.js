@@ -19,7 +19,9 @@ export function setShift(k, id, why = 'Tură modificată') {
   if ('orig' in after && after.orig === (id || null)) setDay(k, { orig: null, swapWith: null });
   audit(`${why}: ${k} → ${typeById(id)?.name || 'nimic'}`);
 }
-export const isSwapped = k => { const i = dayInfo(k); return 'orig' in i && i.orig !== (S.shifts[k] ?? null); };
+export const isSwapped = k => { const i = dayInfo(k); return ('orig' in i && i.orig !== (S.shifts[k] ?? null)) || !!(S.cloudName && S.swapMarks?.[S.cloudName]?.[k]); };
+/** Who I swapped with that day (team planning), for the orange marks. */
+export const swappedWith = (name, k) => S.swapMarks?.[name]?.[k] || null;
 export const timeLabel = s => (s && s.start && s.end ? `${s.start} – ${s.end}` : '');
 
 /** What's happening now / next. */

@@ -50,7 +50,7 @@ export function viewHome() {
     <button class="stat" data-go="cal"><span class="stat-ic green">${ic('palm')}</span><b data-count="${p.freeDays + p.recDays}">0</b><span>Zile libere</span></button>
     <button class="stat money" data-go="salariu"><span class="stat-ic gold">${ic('wallet')}</span>${sal.hasProfile ? `<b><span data-count="${sal.card}" data-fmt="lei">0</span> <small>lei</small></b><span>Îți intră în cont</span>` : `<b class="sm">Scanează fluturașul</b><span>pentru estimare</span>`}</button>
   </div>`;
-  const quick = [['cal', 'cal', 'Calendar'], ['pontaj', 'clock', 'Pontaj'], ['salariu', 'wallet', 'Salariu'], ['echipa', 'users', 'Echipă'], ['concedii', 'palm', 'Concedii'], ['merite', 'trophy', 'Merite'], ['rapoarte', 'chart', 'Rapoarte'], ['import', 'camera', 'Încarcă'], ['colegi', 'swap', 'Colegi online']];
+  const quick = [['schimb', 'swap', 'Schimb de tură'], ['cal', 'cal', 'Calendar'], ['pontaj', 'clock', 'Pontaj'], ['salariu', 'wallet', 'Salariu'], ['echipa', 'users', 'Echipă'], ['concedii', 'palm', 'Concedii'], ['merite', 'trophy', 'Merite'], ['rapoarte', 'chart', 'Rapoarte'], ['import', 'camera', 'Încarcă'], ['colegi', 'users', 'Colegi online']];
   // weekly hours (this month)
   const weeks = []; let wk = null;
   for (let d = 1; d <= daysIn(y, m); d++) { const k = key(y, m, d); const dt = parseKey(k); if (!wk || monIndex(dt) === 0) { wk = { label: `${d}`, value: 0 }; weeks.push(wk); } wk.value += dayHours(k).worked; }
@@ -106,7 +106,7 @@ function calMonth(y, m) {
     const dow = new Date(y, m, d).getDay(); const s = t ? shiftOf(k) : null;
     const night = !!(s && t.work && s.start && (+s.start.slice(0, 2) >= 18 || +s.start.slice(0, 2) < 5));
     const pos = lead + d - 1; const wave = (pos % 7) + Math.floor(pos / 7);
-    cells.push(`<button class="cell ${k === tk ? 'is-today' : ''} ${t ? 'has' : ''} ${night ? 'night' : ''} ${t && !t.work ? 'off' : ''} ${dow === 0 || dow === 6 ? 'we' : ''} ${hn ? 'hol' : ''} ${k === ui.sel ? 'sel' : ''}" data-act="calday" data-k="${k}" style="--c:${t ? t.color : 'transparent'};--i:${lead + d};--w:${wave}" ${hn ? `title="${esc(hn)}"` : ''}>
+    cells.push(`<button class="cell ${isSwapped(k) ? 'swapped' : ''} ${k === tk ? 'is-today' : ''} ${t ? 'has' : ''} ${night ? 'night' : ''} ${t && !t.work ? 'off' : ''} ${dow === 0 || dow === 6 ? 'we' : ''} ${hn ? 'hol' : ''} ${k === ui.sel ? 'sel' : ''}" data-act="calday" data-k="${k}" style="--c:${t ? t.color : 'transparent'};--i:${lead + d};--w:${wave}" ${hn ? `title="${esc(hn)}"` : ''}>
       <span class="c-num">${d}</span><span class="c-code">${t ? esc(t.code) : ''}</span>${t?.work ? `<span class="c-ic">${ic(night ? 'moon' : 'sun')}</span>` : ''}${info.partners?.length && t?.work ? `<span class="c-mate">${esc(mateShort(info.partners))}</span>` : ''}
       <span class="c-marks">${(S.tasks[k] || []).some(x => !x.done) ? '<i class="mk-task"></i>' : ''}${info.partners?.length ? '<i class="mk-pat"></i>' : ''}${S.notes[k]?.length ? '<i class="mk-note"></i>' : ''}${info.extra ? '<i class="mk-ot"></i>' : ''}${S.merits?.[k]?.length ? '<i class="mk-merit"></i>' : ''}${isSwapped(k) ? '<i class="mk-swap">⇄</i>' : ''}</span>
       ${isForced(k) ? '<span class="c-force">F</span>' : ''}</button>`);
@@ -168,7 +168,7 @@ function crewHTML(k) {
   const rows = [...groups.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([id, ps]) => { const t = typeById(id);
     ps.sort((a, b) => (b.me - a.me) || a.name.localeCompare(b.name, 'ro'));
     return `<div class="crew-row" style="--c:${t.color}"><div class="cr-t"><b>${esc(t.name)}</b><small>${t.start ? `${t.start}–${t.end}` : ''} · ${ps.length} ${ps.length === 1 ? 'polițist' : 'polițiști'}</small></div>
-      <div class="cr-n">${ps.map(p => `<span class="${p.me ? 'me' : ''}">${esc(p.me ? `${p.name} (tu)` : p.name)}</span>`).join('')}</div></div>`; }).join('');
+      <div class="cr-n">${ps.map(p => { const sw = S.swapMarks?.[p.me ? S.cloudName : p.name]?.[k]; return `<span class="${p.me ? 'me' : ''} ${sw ? 'sw' : ''}" ${sw ? `title="Schimb cu ${esc(sw)}"` : ''}>${sw ? '⇄ ' : ''}${esc(p.me ? `${p.name} (tu)` : p.name)}</span>`; }).join('')}</div></div>`; }).join('');
   return `<section class="crew"><h3>${ic('users')} Cine e pe schimburi</h3>${rows || '<p class="muted small">Nimeni din planificare nu lucrează în ziua asta.</p>'}</section>`;
 }
 function daySummary(k) {

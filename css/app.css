@@ -762,3 +762,37 @@ details.fold[open] > summary { margin-bottom: 10px; } details.fold > summary h2 
 html, body { overscroll-behavior: none; overflow-x: clip; }
 .tabs { left: 0; right: 0; margin: 0 auto; transform: translate3d(0, 0, 0); will-change: transform; touch-action: none; }
 body.sub-page .tabs { transform: translate3d(0, 150%, 0); }
+
+/* swaps in the planning: orange for everyone (2026-12-02) */
+.cell.swapped { border-color: #F59E0B !important; box-shadow: 0 0 0 1.5px #F59E0B, 0 0 16px -4px rgba(245, 158, 11, .9); }
+.cell.swapped .c-code { color: #FBBF24; }
+.cr-n span.sw { color: #1a1200; background: #F59E0B; border-color: #F59E0B; }
+
+/* Schimb de tură (views/swap.js) */
+.sx-hero { display: flex; align-items: center; gap: 14px; margin-top: 6px; padding: 18px 16px; border-radius: var(--r-xl); color: #fff; background: radial-gradient(120% 100% at 100% 0%, rgba(245, 158, 11, .35), transparent 55%), radial-gradient(120% 100% at 0% 100%, rgba(30, 110, 255, .4), transparent 60%), linear-gradient(150deg, #071737, #000 80%); border: 1px solid rgba(77, 148, 255, .25); box-shadow: var(--shadow-l); }
+.sx-hero h1 { font-size: 24px; font-weight: 800; } .sx-hero p { margin: 2px 0 0; font-size: 13px; color: rgba(255, 255, 255, .7); }
+.sx-h-ic { flex: none; width: 54px; height: 54px; border-radius: 18px; display: grid; place-items: center; background: linear-gradient(150deg, #F59E0B, #d97706); box-shadow: 0 10px 26px -8px rgba(245, 158, 11, .9); animation: sx-spin 2.4s var(--ease) 1; } .sx-h-ic .ic { width: 28px; height: 28px; color: #1a1200; }
+@keyframes sx-spin { 40% { transform: rotate(180deg) scale(1.08); } 100% { transform: rotate(360deg); } }
+.sx-n { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; font-size: 12px; font-weight: 900; color: #fff; background: var(--blue); }
+.sx-strip { display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x mandatory; scrollbar-width: none; } .sx-strip::-webkit-scrollbar { display: none; }
+.sx-day { flex: none; scroll-snap-align: center; width: 56px; padding: 8px 0; border-radius: 16px; display: grid; justify-items: center; gap: 1px; background: var(--surface2); border: 1.5px solid transparent; transition: transform .25s var(--spring), border-color .2s, background .2s; }
+.sx-day span { font-size: 10.5px; font-weight: 700; color: var(--text3); } .sx-day b { font-size: 19px; font-weight: 800; } .sx-day em { font-style: normal; font-size: 11.5px; font-weight: 800; color: color-mix(in srgb, var(--c) 70%, #fff); }
+.sx-day.work { background: color-mix(in srgb, var(--c) 14%, var(--surface2)); }
+.sx-day.on { border-color: var(--c); transform: translateY(-3px); box-shadow: 0 10px 20px -10px var(--c); background: color-mix(in srgb, var(--c) 26%, var(--surface2)); }
+.sx-mine { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--c) 12%, var(--surface2)); border-left: 4px solid var(--c); font-size: 13px; font-weight: 700; color: var(--text2); }
+.sx-chip { display: inline-grid; justify-items: center; min-width: 54px; padding: 4px 8px; border-radius: 10px; background: color-mix(in srgb, var(--c) 22%, transparent); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); } .sx-chip b { font-size: 14px; color: color-mix(in srgb, var(--c) 55%, #fff); } .sx-chip small { font-size: 9.5px; color: var(--text2); font-weight: 700; white-space: nowrap; }
+.sx-chip.off { --c: #64748B; }
+.sx-mate { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; margin-top: 8px; border-radius: 16px; text-align: left; background: var(--surface2); border: 1px solid var(--border2); transition: transform .2s var(--spring), border-color .2s; animation: in-up .35s var(--ease) both; }
+.sx-mate:active { transform: scale(.98); } .sx-mate.dim { opacity: .45; }
+.sx-mt { flex: 1; min-width: 0; display: grid; gap: 3px; } .sx-mt b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-b { display: inline-flex; align-items: center; gap: 4px; width: fit-content; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 800; } .sx-b .ic { width: 12px; height: 12px; }
+.sx-b.ok { color: var(--green); background: rgba(32, 184, 121, .14); } .sx-b.bad { color: #FF6B6B; background: rgba(239, 68, 68, .14); } .sx-b.info { color: var(--accent); background: var(--accent-soft); } .sx-b.mute { color: var(--text3); background: var(--surface3); }
+.sx-req { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; margin-top: 8px; border-radius: 16px; background: var(--surface2); border: 1px solid var(--border2); } .sx-req.in { border-color: #F59E0B; box-shadow: 0 0 22px -8px rgba(245, 158, 11, .9); }
+.sx-rt { flex: 1; min-width: 0; display: grid; gap: 3px; } .sx-rt small { color: var(--text2); font-size: 12px; } .sx-rt em { font-size: 12.5px; color: var(--text2); }
+.sx-rs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); font-weight: 700; } .sx-rs .ic { width: 16px; height: 16px; color: #F59E0B; }
+.sx-yn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.sx-vs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin: 6px 0 14px; } .sx-vs > div { display: grid; justify-items: center; gap: 6px; padding: 14px 8px; border-radius: 18px; background: var(--surface2); } .sx-vs b { font-size: 15px; } .sx-vs small { color: var(--text3); font-weight: 700; font-size: 11px; }
+.sx-arrow { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(150deg, #F59E0B, #d97706); animation: sx-spin 1.4s var(--ease) infinite; } .sx-arrow .ic { width: 22px; height: 22px; color: #1a1200; }
+.sx-warn, .sx-ok { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; font-size: 13px; font-weight: 700; } .sx-warn { color: #FF8A8A; background: rgba(239, 68, 68, .12); } .sx-ok { color: var(--green); background: rgba(32, 184, 121, .12); } .sx-warn .ic, .sx-ok .ic { width: 16px; height: 16px; flex: none; }
+.sx-send { height: 56px; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .sx-h-ic, .sx-arrow { animation: none; } }

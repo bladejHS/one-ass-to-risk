@@ -91,9 +91,10 @@ actions['ol-rename-go'] = el => { const n = $('#ol-newname')?.value.trim(); if (
 actions['ol-reload'] = () => { cache = null; nav.refresh(0, true); };
 actions['ol-sync'] = el => run(el, () => cloud.syncUp(), 'Turele și poza tale sunt actualizate').then(() => { cache = null; nav.refresh(0, true); });
 actions['ol-code'] = el => { const c = el.dataset.code; const txt = `Intră în echipa mea, codul este: ${c}.\nhttps://bladejhs.github.io/one-ass-to-risk/`; if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else navigator.clipboard?.writeText(txt).then(() => toast('Mesaj copiat: lipește-l pe WhatsApp')); };
-actions['ol-yes'] = el => run(el, () => cloud.decide(el.dataset.id, true), 'Schimb acceptat. Ți-am actualizat calendarul.').then(() => { cache = null; nav.refresh(0, true); });
-actions['ol-no'] = el => run(el, () => cloud.decide(el.dataset.id, false), 'Cerere refuzată').then(() => { cache = null; nav.refresh(0, true); });
-actions['ol-cancel'] = el => run(el, () => cloud.cancel(el.dataset.id), 'Cerere anulată').then(() => { cache = null; nav.refresh(0, true); });
+const swapReload = () => import('./swap.js').then(m => m.invalidateSwap());
+actions['ol-yes'] = el => run(el, () => cloud.decide(el.dataset.id, true), 'Schimb acceptat. Ți-am actualizat calendarul.').then(() => { cache = null; swapReload(); nav.refresh(0, true); });
+actions['ol-no'] = el => run(el, () => cloud.decide(el.dataset.id, false), 'Cerere refuzată').then(() => { cache = null; swapReload(); nav.refresh(0, true); });
+actions['ol-cancel'] = el => run(el, () => cloud.cancel(el.dataset.id), 'Cerere anulată').then(() => { cache = null; swapReload(); nav.refresh(0, true); });
 
 /** New request: pick the day; both shifts come from the shared rosters. */
 actions['ol-new'] = el => {
@@ -129,7 +130,8 @@ export function bootCloud() {
     if (ev.type === 'team' && ui.route === 'cal') nav.refresh(0, true);
     if (ev.type === 'alarm-response' && ev.row?.accept) cloud.activeAlarms().then(list => { if (list.some(a => a.mine && a.id === ev.row.alarm_id)) { toast('Cealaltă echipă este pe drum!', 'ok'); try { navigator.vibrate?.([100, 60, 100]); } catch { /* */ } if (ui.route === 'patrula') nav.refresh(0, true); } });
     if (ev.type === 'roster' && (ui.route === 'cal' || ui.route === 'home')) nav.refresh(0, true);
-    if (ev.type === 'incoming' && ev.row?.status === 'pending') toast('Ai o cerere nouă de schimb de tură', 'ok');
+    if (['incoming', 'answered', 'applied', 'team', 'roster'].includes(ev.type)) import('./swap.js').then(m => m.invalidateSwap());
+    if (ev.type === 'incoming' && ev.row?.status === 'pending') { toast('Ai o cerere nouă de schimb de tură. Atinge Schimb de tură.', 'ok'); try { navigator.vibrate?.([120, 60, 120]); } catch { /* */ } }
     if (ev.type === 'answered') toast(ev.row.status === 'accepted' ? 'Colegul a acceptat schimbul. Calendarul e actualizat.' : ev.row.status === 'declined' ? 'Colegul a refuzat schimbul' : 'Cerere actualizată');
     if (ev.type === 'applied' && ui.route === 'cal') nav.refresh(0, true);
     cache = null; if (ui.route === 'colegi') nav.refresh(0, true);

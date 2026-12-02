@@ -100,8 +100,11 @@ export async function requests() {
 }
 export async function sendRequest({ to, day, give, take, note }) {
   const c = await client(); const prof = await myProfile();
-  const { error } = await c.from('swap_requests').insert({ team_id: prof.team_id, from_user: me.id, to_user: to, day, give, take, note: note || '' });
+  const { data, error } = await c.from('swap_requests').insert({ team_id: prof.team_id, from_user: me.id, to_user: to, day, give, take, note: note || '' }).select().single();
   if (error) throw error;
+  // a notification on the colleague's phone, also with the app closed
+  try { await c.functions.invoke('push', { body: { action: 'swap', request_id: data.id } }); } catch { /* the request is there anyway */ }
+  return data;
 }
 export async function decide(id, accept) { const c = await client(); const { error } = await c.rpc('decide_swap', { req: id, accept }); if (error) throw error; await applyAccepted(); }
 export async function cancel(id) { const c = await client(); const { error } = await c.rpc('cancel_swap', { req: id }); if (error) throw error; }
@@ -174,6 +177,7 @@ export async function pullTeamRoster() {
   if (myName && people[myName]) for (const [k, code] of Object.entries(people[myName])) { const id = localType(code, types); if (id) S.shifts[k] = id; else delete S.shifts[k]; }
   S.roster = {};
   for (const [nm, row] of Object.entries(people)) { if (nm === myName) continue; S.roster[nm] = {}; for (const [k, code] of Object.entries(row)) { const id = localType(code, types); if (id) S.roster[nm][k] = id; } }
+  S.swapMarks = data.data.swaps || {};
   S.cloudRosterAt = data.updated_at; S.cloudName = myName; save(); emit({ type: 'roster' }); return true;
 }
 

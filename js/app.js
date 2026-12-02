@@ -11,6 +11,7 @@ import { viewImp } from './views/import.js';
 import { viewMerits } from './views/merits.js';
 import { viewOnline, bootCloud } from './views/online.js';
 import { viewPatrol, askTeamCode, showAlarm } from './views/patrol.js';
+import { viewSwap } from './views/swap.js';
 
 const TABS = [['home', 'home', 'Acasă'], ['cal', 'cal', 'Calendar'], ['patrula', 'shield', 'Patrula'], ['pontaj', 'clock', 'Pontaj'], ['salariu', 'wallet', 'Salariu'], ['profil', 'user', 'Profil']];
 const ROUTES = {
@@ -31,6 +32,7 @@ const ROUTES = {
   merite: { back: 'home', render: viewMerits, title: 'Activități de merit' },
   colegi: { back: 'home', render: viewOnline, title: 'Colegii online' },
   patrula: { tab: 'patrula', render: viewPatrol, title: 'Patrula' },
+  schimb: { back: 'home', render: viewSwap, title: 'Schimb de tură' },
 };
 const scrollMem = {};
 let depth = 0, lastRoute = null, hiddenAt = 0;
@@ -164,6 +166,6 @@ function splash() {
   askTeamCode();
   // opened from an alarm notification
   { const m = location.hash.match(/alarm=([0-9a-f-]{36})/); if (m) import('./cloud.js').then(async c => { await c.client(); const a = (await c.activeAlarms()).find(x => x.id === m[1]); if (a) showAlarm(a); }); }
-  navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'alarm') import('./cloud.js').then(async c => { await c.client(); const a = (await c.activeAlarms()).find(x => x.id === e.data.id); if (a) showAlarm(a); }); });
+  navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'swap') nav.go('schimb'); if (e.data?.type === 'alarm') import('./cloud.js').then(async c => { await c.client(); const a = (await c.activeAlarms()).find(x => x.id === e.data.id); if (a) showAlarm(a); }); });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
