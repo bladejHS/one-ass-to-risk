@@ -856,3 +856,9 @@ body.sub-page .tabs { transform: translate3d(0, 150%, 0); }
 .nv-tag { padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 800; color: #1a1200; background: #F59E0B; } .nv-tag.new { color: #fff; background: var(--blue); }
 .nv-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .nv-picks button { padding: 6px 12px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: var(--surface2); border: 1px solid var(--border2); }
 .nv-save { margin-top: 14px; height: 54px; }
+
+.nv-h { display: flex; align-items: center; gap: 8px; margin: 16px 2px 2px; font-size: 16px; } .nv-h .ic { width: 18px; height: 18px; color: #F59E0B; }
+.nv.conf { border-left-color: #EF4444; }
+.nv-opts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.nv-opts button { display: grid; justify-items: center; min-width: 64px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--c) 18%, var(--surface2)); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.nv-opts b { font-size: 15px; color: color-mix(in srgb, var(--c) 55%, #fff); } .nv-opts small { font-size: 10px; color: var(--text2); white-space: nowrap; }

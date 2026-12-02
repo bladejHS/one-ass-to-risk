@@ -6,12 +6,27 @@ import { esc, toast, actions, nav, ui } from '../core.js';
 import { ic } from '../icons.js';
 import { pageHead } from './shared.js';
 import { rememberAlias, samePeopleLoose } from '../people.js';
+import { issues, settle } from '../validate.js';
+import { typeById } from '../store.js';
+import { longDate } from '../dates.js';
+
+function conflictsHTML() {
+  const iss = issues(); if (!iss.length) return '';
+  const chip = id => { const t = typeById(id); return t ? `<b style="--c:${esc(t.color)}">${esc(t.code)}</b><small>${esc(t.name)}</small>` : '<b>—</b>'; };
+  return `<h2 class="nv-h">${ic('alert')} Ture de verificat</h2>${iss.map((c, i) => `<section class="card nv conf" style="--i:${i}">
+    <div class="nv-read"><small>${esc(longDate(c.date))}</small><b>${esc(c.name)}</b><span class="nv-tag">${c.kind === 'conflict' ? 'apare pe două ture' : 'fără pauză'}</span></div>
+    <p class="muted small">${c.kind === 'conflict' ? 'În poză apare de două ori, cu ture diferite. Care e tura corectă?' : `${esc(c.note)}: probabil citit greșit. Confirmă sau alege altă tură.`}</p>
+    <div class="nv-opts">${(c.kind === 'conflict' ? c.options : [...c.options, ...S.types.filter(t => !c.options.includes(t.id)).map(t => t.id)]).map(id => `<button data-act="nv-fix" data-n="${esc(c.name)}" data-d="${c.date}" data-v="${id}" style="--c:${esc(typeById(id)?.color || '#64748B')}">${chip(id)}</button>`).join('')}<button data-act="nv-fix" data-n="${esc(c.name)}" data-d="${c.date}" data-v="" style="--c:#64748B"><b>—</b><small>Nu lucrează</small></button></div></section>`).join('')}`;
+}
+actions['nv-fix'] = el => { settle(el.dataset.n, el.dataset.d, el.dataset.v || null); save(); toast('Rezolvat'); nav.refresh(0, true); };
 
 export function viewNames() {
   const list = S.nameReview || [];
+  const conf = conflictsHTML();
+  if (!list.length) return `${pageHead('Verifică planificarea')}${conf || `<section class="card"><p class="muted">Planificarea e verificată: niciun nume nesigur și nicio tură în conflict. ${ic('check')}</p><button class="btn primary wide" data-go="cal">Înapoi la calendar</button></section>`}`;
   const team = [...new Set((S.team || []).map(t => t.name))].sort((a, b) => a.localeCompare(b, 'ro'));
   if (!list.length) return `${pageHead('Verifică numele')}<section class="card"><p class="muted">Toate numele din planificare sunt clare. ${ic('check')}</p><button class="btn primary wide" data-go="cal">Înapoi la calendar</button></section>`;
-  return `${pageHead('Verifică numele', `${list.length} ${list.length === 1 ? 'nume' : 'nume'} din planificare de confirmat`)}
+  return `${pageHead('Verifică planificarea', `${list.length} nume de confirmat`)}${conf}<h2 class="nv-h">${ic('users')} Nume de confirmat</h2>
     <p class="muted small nv-help">Așa le-am citit din planificare. Dacă e cineva din lista ta, alege-l. Dacă numele e greșit, corectează-l. Țin minte corecturile pentru data viitoare.</p>
     <datalist id="nv-team">${team.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     ${list.map((r, i) => `<section class="card nv ${r.how}" style="--i:${i}">
@@ -32,6 +47,6 @@ actions['nv-save'] = () => {
     for (const d of Object.values(S.days)) if (d.partners?.includes(r.raw)) d.partners = [...new Set(d.partners.map(p => (p === r.raw ? to : p)))];
     n++;
   });
-  S.nameReview = []; audit(`Nume confirmate: ${n}`); save(); toast(`Gata: ${n} ${n === 1 ? 'nume confirmat' : 'nume confirmate'}`, 'ok'); nav.go('cal');
+  S.nameReview = []; audit(`Nume confirmate: ${n}`); save(); toast(`Gata: ${n} ${n === 1 ? 'nume confirmat' : 'nume confirmate'}`, 'ok'); if (issues().length) nav.refresh(0, true); else nav.go('cal');
 };
 void ui;

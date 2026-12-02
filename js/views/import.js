@@ -1,3 +1,4 @@
+import { issues } from '../validate.js';
 import { canonical, matchName } from '../people.js';
 // Import of the monthly planning: photo (cell-by-cell reader), Excel/CSV, pasted text, rotation.
 import { S, save, typeById, newId, nextColor, audit } from '../store.js';
@@ -299,14 +300,15 @@ function applyImport() {
     R.candidates.forEach((cand, i) => { if (i === I.me || !isPerson(cand.label)) return; const raw = prettyName(cand.label); const m = matchName(raw);
       if (m.how === 'guess' || (m.how === 'new' && S.team.length)) review.push({ raw, suggest: m.name, how: m.how }); });
     S.nameReview = review.filter((r, i, a) => a.findIndex(x => x.raw === r.raw) === i);
-    if (S.nameReview.length) { S.notifs.unshift({ id: 'names-' + Date.now(), kind: 'swap', title: `Verifică ${S.nameReview.length} ${S.nameReview.length === 1 ? 'nume' : 'nume'} din planificare`, body: 'Nu sunt sigur cine sunt. Atinge ca să le confirmi sau să le corectezi.', go: 'nume', read: false, c: Date.now() }); }
+    const nIss = issues().length;
+    if (S.nameReview.length || nIss) { S.notifs.unshift({ id: 'names-' + Date.now(), kind: 'swap', title: `Verifică planificarea: ${S.nameReview.length + nIss} lucruri`, body: `${S.nameReview.length ? `${S.nameReview.length} nume nesigure` : ''}${S.nameReview.length && nIss ? ' și ' : ''}${nIss ? `${nIss} ${nIss === 1 ? 'zi în care un coleg apare pe două ture' : 'zile cu ture în conflict'}` : ''}. Atinge ca să le rezolvi.`, go: 'nume', read: false, c: Date.now() }); }
   }
   save();
   // the team gets the whole planning, so colleagues don't have to import it
   try { if (localStorage.getItem('ws:team')) { const meC = R.candidates[I.me]; import('../cloud.js').then(c => c.client().then(() => c.pushTeamRoster(meC ? prettyName(meC.label) : '')).then(ok => ok && toast('Planificarea a fost trimisă echipei'))).catch(() => {}); } } catch { /* */ }
   const nCrew = Object.keys(crew).length;
   toast(`Gata — ${n} zile${nCrew ? ` · colegi în ${nCrew} ture` : ''}`);
-  nav.go(S.nameReview?.length ? 'nume' : 'cal');
+  nav.go(S.nameReview?.length || issues().length ? 'nume' : 'cal');
 }
 
 async function loadXLSX() {

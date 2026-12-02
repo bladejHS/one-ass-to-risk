@@ -34,7 +34,7 @@ const ROUTES = {
   colegi: { back: 'home', render: viewOnline, title: 'Colegii online' },
   patrula: { tab: 'patrula', render: viewPatrol, title: 'Patrula' },
   schimb: { back: 'home', render: viewSwap, title: 'Schimb de tură' },
-  nume: { back: 'cal', render: viewNames, title: 'Verifică numele' },
+  nume: { back: 'cal', render: viewNames, title: 'Verifică planificarea' },
 };
 const scrollMem = {};
 let depth = 0, lastRoute = null, hiddenAt = 0;

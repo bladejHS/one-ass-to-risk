@@ -1,3 +1,5 @@
+import { merged, issues } from '../validate.js';
+const checkCount = () => { try { return issues().length; } catch { return 0; } };
 import { canonical, samePeople, samePeopleLoose } from '../people.js';
 // Acasă, Calendar, Detalii / Adăugare tură, Pontaj, Salariu, Rapoarte.
 import { S, save, typeById, durationH, audit, newId } from '../store.js';
@@ -118,7 +120,7 @@ function calMonth(y, m) {
   return `${monthNav(y, m, 'calmonth')}
     ${away ? `<button class="cal-today" data-act="caltoday">${ic('today')} Înapoi la azi</button>` : ''}
     ${calHero(y, m, p)}
-    ${S.nameReview?.length ? `<button class="cal-names" data-go="nume">${ic('alert')} Verifică ${S.nameReview.length} nume din planificare ${ic('right')}</button>` : ''}
+    ${(() => { const n = (S.nameReview?.length || 0) + checkCount(); return n ? `<button class="cal-names" data-go="nume">${ic('alert')} Verifică planificarea: ${n} ${n === 1 ? 'lucru' : 'lucruri'} ${ic('right')}</button>` : ''; })()}
     <button class="cal-refresh" data-act="cal-refresh">${ic('loop')} Actualizează planificarea</button>
     <div class="cal" id="cal"><div class="dow">${DOW_MON.map((d, i) => `<span class="${!away && monIndex(new Date()) === i ? 'on' : ''}">${d}</span>`).join('')}</div><div class="grid">${cells.join('')}</div></div>
     <p class="cal-hint">Atinge o zi ca să vezi cine e pe schimburi · atinge-o din nou ca s-o deschizi · glisează pentru altă lună</p>
@@ -173,7 +175,8 @@ function crewHTML(k) {
   // only my colleagues (Echipă list + the online team), when I have a list
   const mates = [...(S.team || []).map(t => t.name), ...Object.keys(S.teamFaces || {})];
   const isMate = n => !mates.length || mates.some(m => samePeopleLoose(m, n));
-  for (const [nm, days] of Object.entries(S.roster)) if (days[k]) { const c = canonical(nm); if (S.shifts[k] && samePeople(c, myName)) continue; push(days[k], c, false); }
+  // one person, one shift a day: rows read twice from a photo are merged (validate.js)
+  for (const [nm, days] of Object.entries(merged().roster)) if (days[k]) { if (S.shifts[k] && samePeople(nm, myName)) continue; push(days[k], nm, false); }
   const order = S.types.map(t => t.id); const now = Date.now();
   const faces = S.teamFaces || {};
   const faceUrl = n => faces[n] || Object.entries(faces).find(([fn]) => samePeopleLoose(fn, n))?.[1] || '';
