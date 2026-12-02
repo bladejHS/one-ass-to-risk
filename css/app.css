@@ -756,3 +756,9 @@ details.fold[open] > summary { margin-bottom: 10px; } details.fold > summary h2 
 .ol-tname { text-align: left; color: #fff; } .ol-tname small { display: flex; align-items: center; gap: 4px; } .ol-tname small .ic { width: 12px; height: 12px; opacity: .7; }
 .as-call { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; } .as-tel { height: 52px; color: #fff !important; background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .35); }
 .as-waze { background: #33ccff !important; color: #002b3d !important; border: 0 !important; font-weight: 800; } .pt-nav { display: flex; gap: 14px; }
+
+/* 2026-12-02, the user: "când mișc ecranul se mișcă bara de navigație de jos" — no rubber-band bounce or sideways
+   drift of the page, and the tab bar is centred without a transform, on its own layer */
+html, body { overscroll-behavior: none; overflow-x: clip; }
+.tabs { left: 0; right: 0; margin: 0 auto; transform: translate3d(0, 0, 0); will-change: transform; touch-action: none; }
+body.sub-page .tabs { transform: translate3d(0, 150%, 0); }
