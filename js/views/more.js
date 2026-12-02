@@ -15,14 +15,22 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // the server (S.roster after a sync) is not added here, and the same person written differently counts once.
 const RANKS = new Set(['ag', 'agt', 'agent', 'sef', 'princ', 'pr', 'ppal', 'as', 'asp', 'aspirant', 'insp', 'inspector', 'sinsp', 'subinsp', 'sub', 'ins', 'cms', 'comisar', 'chestor', 'cpt', 'lt', 'slt', 'mr', 'pol', 'politie']);
 const personKey = n => String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z\s-]/g, ' ').split(/[\s-]+/).filter(w => w.length > 1 && !RANKS.has(w)).sort().join(' ');
+/** The same person, written differently: equal names, or one name's words all inside the other's ("Fulea" ~ "Fulea Ion"). */
+const samePerson = (a, b) => { if (a === b) return true; const A = a.split(' '), B = b.split(' '); const [x, y] = A.length <= B.length ? [A, B] : [B, A]; return x.length > 0 && x.some(w => w.length >= 3) && x.every(w => y.includes(w)); };
 function colleagues() {
-  const m = new Map(); const keyOf = new Map();
-  const add = (name, v) => { const k = personKey(name); if (keyOf.has(k)) return m.get(keyOf.get(k)); keyOf.set(k, name); m.set(name, v); return v; };
+  const m = new Map(); const keys = []; const hidden = (S.hiddenPeople || []);
+  const add = (name, v) => {
+    const k = personKey(name); if (!k) return null;
+    if (hidden.some(h => samePerson(h, k))) return null;
+    const hit = keys.find(x => samePerson(x.k, k)); if (hit) return m.get(hit.name);
+    keys.push({ k, name }); m.set(name, v); return v;
+  };
   for (const c of S.team) add(c.name, { ...c, shared: 0, next: null });
   const tk = todayKey();
-  if (!S.cloudRosterAt) for (const nm of Object.keys(S.roster || {})) add(nm, { id: 'roster-' + nm, name: nm, role: 'Din planificare', auto: true, shared: 0, next: null });
+  // colleagues from the planning (mine or the team's): new people show up, nobody twice
+  for (const nm of Object.keys(S.roster || {})) add(nm, { id: 'roster-' + nm, name: nm, role: 'Din planificare', auto: true, shared: 0, next: null });
   for (const [k, d] of Object.entries(S.days)) for (const p of d.partners || []) {
-    const c = add(p, { id: 'auto-' + p, name: p, role: 'Coleg de tură', auto: true, shared: 0, next: null });
+    const c = add(p, { id: 'auto-' + p, name: p, role: 'Coleg de tură', auto: true, shared: 0, next: null }); if (!c) continue;
     if (k.slice(0, 7) === tk.slice(0, 7)) c.shared++; if (k >= tk && (!c.next || k < c.next)) c.next = k;
   }
   return [...m.values()].sort((a, b) => (b.shared - a.shared) || a.name.localeCompare(b.name, 'ro'));
@@ -70,9 +78,16 @@ actions['edit-colleague'] = el => {
     const tt = S.team.find(x => x.name === v.name); if (tt) tt.role = v.role || tt.role; else S.team.push({ id: newId(), name: v.name, role: v.role });
     save(); nav.refresh(0, true); return 'Nume salvat';
   });
+  setTimeout(() => document.querySelector('#sheet-root .sheet-inner')?.insertAdjacentHTML('beforeend', `<div class="sheet-body" style="padding-top:0"><button class="btn danger-ghost wide" data-act="del-colleague" data-name="${esc(name)}">${ic('trash')} Șterge colegul din listă</button></div>`), 60);
+};
+actions['del-colleague'] = el => { const name = el.dataset.name;
+  confirmSheet('Ștergi colegul?', `„${name}” dispare din lista ta de colegi. Turele și planificarea nu se schimbă.`, 'Șterge', () => {
+    S.team = S.team.filter(x => !samePerson(personKey(x.name), personKey(name)));
+    (S.hiddenPeople ||= []).push(personKey(name)); audit(`Coleg șters din listă: ${name}`); save(); toast('Coleg șters'); nav.refresh(0, true);
+  });
 };
 actions.ttab = el => { ui.teamTab = el.dataset.v; nav.refresh(0); };
-actions['add-colleague'] = () => formSheet('Adaugă coleg', [{ f: 'name', l: 'Nume și prenume', req: true }, { f: 'role', l: 'Funcție / grad', ph: 'ex: Agent' }], {}, v => { S.team.push({ id: newId(), name: v.name.trim(), role: v.role.trim() }); audit(`Coleg adăugat: ${v.name}`); save(); nav.refresh(0, true); return 'Coleg adăugat'; });
+actions['add-colleague'] = () => formSheet('Adaugă coleg', [{ f: 'name', l: 'Nume și prenume', req: true }, { f: 'role', l: 'Funcție / grad', ph: 'ex: Agent' }], {}, v => { S.hiddenPeople = (S.hiddenPeople || []).filter(h => !samePerson(h, personKey(v.name))); S.team.push({ id: newId(), name: v.name.trim(), role: v.role.trim() }); audit(`Coleg adăugat: ${v.name}`); save(); nav.refresh(0, true); return 'Coleg adăugat'; });
 actions['new-swap'] = () => {
   const names = colleagues().map(c => c.name);
   formSheet('Solicită schimb de tură', [

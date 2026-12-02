@@ -84,6 +84,7 @@ const hash = s => { let h = 0; for (let i = 0; i < s.length; i += 7) h = (h * 31
 export async function createTeam(name) { const c = await client(); const { data, error } = await c.rpc('create_team', { team_name: name }); if (error) throw error; await syncUp(); await startTeam(); try { localStorage.setItem('ws:team', '1'); } catch { /* */ } return data; }
 export async function joinTeam(code) { const c = await client(); const { data, error } = await c.rpc('join_team', { team_code: code }); if (error) throw error; await syncUp(); await startTeam(); try { localStorage.setItem('ws:team', '1'); } catch { /* */ } return data; }
 export async function renameTeam(name) { const c = await client(); const { data, error } = await c.rpc('rename_team', { new_name: name }); if (error) throw error; return data; }
+export async function removeMember(id) { const c = await client(); const { error } = await c.rpc('remove_member', { member: id }); if (error) throw error; }
 export async function leaveTeam() { const c = await client(); const { error } = await c.rpc('leave_team'); if (error) throw error; }
 
 /** Team members with their shifts. */

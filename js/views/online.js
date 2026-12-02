@@ -1,6 +1,6 @@
 // "Colegii online": sign in, team, members with photos and today's shift, swap requests in and out.
 import { S } from '../store.js';
-import { $, esc, toast, actions, ui, nav, haptic, busy, openSheet, closeSheet } from '../core.js';
+import { $, esc, toast, actions, ui, nav, haptic, busy, openSheet, closeSheet, confirmSheet } from '../core.js';
 import { ic } from '../icons.js';
 import { addDays, todayKey, parseKey, longDate } from '../dates.js';
 import { pageHead } from './shared.js';
@@ -40,7 +40,7 @@ export function viewOnline() {
       ${kind === 'in' ? `<div class="btn-row"><button class="btn primary" data-act="ol-yes" data-id="${r.id}">${ic('check')} Acceptă</button><button class="btn ghost" data-act="ol-no" data-id="${r.id}">Refuză</button></div>` : `<button class="btn ghost wide" data-act="ol-cancel" data-id="${r.id}">Anulează cererea</button>`}</div>`; };
   const members = cache.members.map(m => `<div class="ol-mem ${m.me ? 'me' : ''}">${face(m)}<div class="olm-t"><b>${esc(m.display_name)}${m.me ? ' <em>(tu)</em>' : ''}</b><small>${esc(m.grade || 'Membru al echipei')}</small></div>
       <div class="olm-days">${[0, 1, 2].map(i => { const k = addDays(tk, i); return `<span><i>${i ? ['Azi', 'Mâine', 'Poimâine'][i] : 'Azi'}</i>${chipOf(m.shifts[k])}</span>`; }).join('')}</div>
-      ${m.me ? '' : `<button class="icon-btn" data-act="ol-new" data-id="${m.id}" aria-label="Cere schimb cu ${esc(m.display_name)}">${ic('swap')}</button>`}</div>`).join('');
+      ${m.me ? '' : `<button class="icon-btn" data-act="ol-new" data-id="${m.id}" aria-label="Cere schimb cu ${esc(m.display_name)}">${ic('swap')}</button>`}${!m.me && cache.prof.team?.created_by === u.id ? `<button class="icon-btn subtle" data-act="ol-kick" data-id="${m.id}" data-n="${esc(m.display_name)}" aria-label="Scoate din echipă">${ic('trash')}</button>` : ''}</div>`).join('');
   return `${head}
     <section class="ol-team"><button class="ol-tname" data-act="ol-rename" data-v="${esc(cache.prof.team?.name || '')}"><small>Echipa ${ic('pencil')}</small><b>${esc(cache.prof.team?.name || '')}</b></button><button class="ol-code" data-act="ol-code" data-code="${esc(cache.prof.team?.code || '')}">${ic('users')} Cod: <b>${esc(cache.prof.team?.code || '')}</b></button></section>
     <button class="btn primary wide ol-share" data-act="ol-code" data-code="${esc(cache.prof.team?.code || '')}">${ic('up')} Trimite codul colegilor</button>
@@ -88,6 +88,7 @@ actions['ol-leave'] = el => run(el, () => cloud.leaveTeam(), 'Ai părăsit echip
 actions['ol-rename'] = el => openSheet(() => `<div class="sheet-head"><div><h3>Numele echipei</h3></div><button class="icon-btn" data-act="close" aria-label="Închide">${ic('x')}</button></div>
   <div class="sheet-body"><input class="field" id="ol-newname" maxlength="60" value="${esc(el.dataset.v || '')}"><button class="btn primary wide" data-act="ol-rename-go">${ic('check')} Salvează</button></div>`);
 actions['ol-rename-go'] = el => { const n = $('#ol-newname')?.value.trim(); if (!n || n.length < 2) { toast('Scrie un nume de cel puțin 2 litere', 'err'); return; } run(el, () => cloud.renameTeam(n), 'Numele echipei e schimbat').then(() => { closeSheet(); cache = null; nav.refresh(0, true); }); };
+actions['ol-kick'] = el => confirmSheet('Scoți colegul din echipă?', `${el.dataset.n} nu mai vede planificarea, colegii, alarmele și locațiile echipei. Poate reveni doar cu codul.`, 'Scoate', () => run(el, () => cloud.removeMember(el.dataset.id), 'Coleg scos din echipă').then(() => { cache = null; nav.refresh(0, true); }));
 actions['ol-reload'] = () => { cache = null; nav.refresh(0, true); };
 actions['ol-sync'] = el => run(el, () => cloud.syncUp(), 'Turele și poza tale sunt actualizate').then(() => { cache = null; nav.refresh(0, true); });
 actions['ol-code'] = el => { const c = el.dataset.code; const txt = `Intră în echipa mea, codul este: ${c}.\nhttps://bladejhs.github.io/one-ass-to-risk/`; if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else navigator.clipboard?.writeText(txt).then(() => toast('Mesaj copiat: lipește-l pe WhatsApp')); };
