@@ -4,6 +4,7 @@
 import { SUPABASE_URL, SUPABASE_ANON } from './cloud-config.js';
 import { S, save, typeById, audit } from './store.js';
 import { addDays, todayKey } from './dates.js';
+import { nameScore } from './parse.js';
 
 export const configured = () => !!(SUPABASE_URL && SUPABASE_ANON);
 let sb = null, me = null, chan = null;
@@ -159,6 +160,13 @@ export async function pushTeamRoster(myName) {
   if (!prof.roster_name) await c.from('profiles').update({ roster_name: name }).eq('id', me.id);
   return true;
 }
+/** My row in the planning from a typed name ("Bet", "Beteringhe Andrei"): the one clear best match, else null. */
+export function bestName(names, typed) {
+  const q = (typed || S.cloudTypedName || [S.profile?.nume, S.profile?.prenume].filter(Boolean).join(' ')).trim(); if (!q) return null;
+  const sc = names.map(n => ({ n, s: nameScore(n, q) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+  if (!sc.length) return null; if (sc.length > 1 && sc[1].s >= sc[0].s - .5) return null; return sc[0].n;
+}
+export function rankNames(names, typed) { const q = (typed || '').trim(); if (!q) return names; return names.map(n => ({ n, s: nameScore(n, q) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).map(x => x.n); }
 /** Names in the team planning (to pick who I am). */
 export async function rosterNames() {
   const c = await client(); const prof = await myProfile(); if (!prof?.team_id) return [];
@@ -173,7 +181,9 @@ export async function pullTeamRoster() {
   const { data } = await c.from('team_rosters').select('data, updated_at').eq('team_id', prof.team_id).maybeSingle();
   if (!data?.data?.people) return false;
   if (S.cloudRosterAt === data.updated_at && prof.roster_name === S.cloudName) return false;
-  const { people, types } = data.data; const myName = prof.roster_name;
+  const { people, types } = data.data; let myName = prof.roster_name;
+  // not chosen yet: find me in the planning by the name I typed (or my profile name), if it's clear who I am
+  if (!myName) { const m = bestName(Object.keys(people)); if (m) { myName = m; await c.from('profiles').update({ roster_name: m }).eq('id', me.id); } }
   if (myName && people[myName]) for (const [k, code] of Object.entries(people[myName])) { const id = localType(code, types); if (id) S.shifts[k] = id; else delete S.shifts[k]; }
   S.roster = {};
   for (const [nm, row] of Object.entries(people)) { if (nm === myName) continue; S.roster[nm] = {}; for (const [k, code] of Object.entries(row)) { const id = localType(code, types); if (id) S.roster[nm][k] = id; } }

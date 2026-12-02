@@ -30,10 +30,10 @@ export function toast(msg, kind = 'ok') {
 }
 
 /* ── bottom sheets ── */
-let sheetRender = null, onClose = null;
+let sheetRender = null, onClose = null, sheetLocked = false;
 export function openSheet(renderFn, mount, opts = {}) {
-  closeSheet(true);
-  sheetRender = renderFn; onClose = opts.onClose || null;
+  closeSheet(true, true);
+  sheetRender = renderFn; onClose = opts.onClose || null; sheetLocked = !!opts.required;
   const root = $('#sheet-root');
   root.innerHTML = `<div class="backdrop" data-act="close"></div><div class="sheet ${opts.cls || ''}" role="dialog" aria-modal="true"><div class="grab"></div><div class="sheet-inner">${renderFn()}</div></div>`;
   document.documentElement.classList.add('locked');
@@ -52,8 +52,10 @@ export function repaint() {
   const inner = $('#sheet-root .sheet-inner'); if (!inner || !sheetRender) return;
   const st = inner.scrollTop; inner.innerHTML = sheetRender(); inner.scrollTop = st;
 }
-export function closeSheet(instant) {
+/** A required sheet (opts.required) closes only through its own button: closeSheet(false, true). */
+export function closeSheet(instant, force) {
   const root = $('#sheet-root'); if (!root || !root.innerHTML) return;
+  if (sheetLocked && !force) return; sheetLocked = false;
   sheetRender = null; const cb = onClose; onClose = null;
   document.documentElement.classList.remove('locked');
   if (instant) { root.innerHTML = ''; root.classList.remove('open'); return; }

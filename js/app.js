@@ -10,7 +10,7 @@ import { viewTeam, viewLeaves, viewRecov, viewProfile, viewSettings, viewNotifs,
 import { viewImp } from './views/import.js';
 import { viewMerits } from './views/merits.js';
 import { viewOnline, bootCloud } from './views/online.js';
-import { viewPatrol, askTeamCode, showAlarm } from './views/patrol.js';
+import { viewPatrol, askTeamCode, showAlarm, askPhone } from './views/patrol.js';
 import { viewSwap } from './views/swap.js';
 
 const TABS = [['home', 'home', 'Acasă'], ['cal', 'cal', 'Calendar'], ['patrula', 'shield', 'Patrula'], ['pontaj', 'clock', 'Pontaj'], ['salariu', 'wallet', 'Salariu'], ['profil', 'user', 'Profil']];
@@ -163,9 +163,9 @@ function splash() {
   await sp;
   if (!S.settings.onboarded) { await onboarding(); await register(); render(1); }
   banner(); bootCloud();
-  askTeamCode();
+  askPhone().then(() => askTeamCode());
   // opened from an alarm notification
-  { const m = location.hash.match(/alarm=([0-9a-f-]{36})/); if (m) import('./cloud.js').then(async c => { await c.client(); const a = (await c.activeAlarms()).find(x => x.id === m[1]); if (a) showAlarm(a); }); }
-  navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'swap') nav.go('schimb'); if (e.data?.type === 'alarm') import('./cloud.js').then(async c => { await c.client(); const a = (await c.activeAlarms()).find(x => x.id === e.data.id); if (a) showAlarm(a); }); });
+  { const m = location.hash.match(/alarm=([0-9a-f-]{36})/); if (m) import('./cloud.js').then(async c => { await c.client(); const a = (await c.activeAlarms()).find(x => x.id === m[1]); if (a) showAlarm(a, true); }); }
+  navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'swap') nav.go('schimb'); if (e.data?.type === 'alarm') import('./cloud.js').then(async c => { await c.client(); const a = (await c.activeAlarms()).find(x => x.id === e.data.id); if (a) showAlarm(a, true); }); });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
