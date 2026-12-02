@@ -10,14 +10,20 @@ import { setDay, setShift, isSwapped, dShort, fullName, avatar, pageHead, empty,
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* ═════════════ ECHIPĂ & SCHIMBURI ═════════════ */
+// 2026-12-02, the user: "la Echipă se dublează colegii cu ce are Fulea, nu vreau să se sincronizeze asta".
+// The Echipă list is mine: colleagues I added and the ones I was on patrol with. The team planning that comes from
+// the server (S.roster after a sync) is not added here, and the same person written differently counts once.
+const RANKS = new Set(['ag', 'agt', 'agent', 'sef', 'princ', 'pr', 'ppal', 'as', 'asp', 'aspirant', 'insp', 'inspector', 'sinsp', 'subinsp', 'sub', 'ins', 'cms', 'comisar', 'chestor', 'cpt', 'lt', 'slt', 'mr', 'pol', 'politie']);
+const personKey = n => String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z\s-]/g, ' ').split(/[\s-]+/).filter(w => w.length > 1 && !RANKS.has(w)).sort().join(' ');
 function colleagues() {
-  const m = new Map();
-  for (const c of S.team) m.set(c.name, { ...c, shared: 0, next: null });
+  const m = new Map(); const keyOf = new Map();
+  const add = (name, v) => { const k = personKey(name); if (keyOf.has(k)) return m.get(keyOf.get(k)); keyOf.set(k, name); m.set(name, v); return v; };
+  for (const c of S.team) add(c.name, { ...c, shared: 0, next: null });
   const tk = todayKey();
-  for (const nm of Object.keys(S.roster || {})) if (!m.has(nm)) m.set(nm, { id: 'roster-' + nm, name: nm, role: 'Din planificare', auto: true, shared: 0, next: null });
+  if (!S.cloudRosterAt) for (const nm of Object.keys(S.roster || {})) add(nm, { id: 'roster-' + nm, name: nm, role: 'Din planificare', auto: true, shared: 0, next: null });
   for (const [k, d] of Object.entries(S.days)) for (const p of d.partners || []) {
-    if (!m.has(p)) m.set(p, { id: 'auto-' + p, name: p, role: 'Coleg de tură', auto: true, shared: 0, next: null });
-    const c = m.get(p); if (k.slice(0, 7) === tk.slice(0, 7)) c.shared++; if (k >= tk && (!c.next || k < c.next)) c.next = k;
+    const c = add(p, { id: 'auto-' + p, name: p, role: 'Coleg de tură', auto: true, shared: 0, next: null });
+    if (k.slice(0, 7) === tk.slice(0, 7)) c.shared++; if (k >= tk && (!c.next || k < c.next)) c.next = k;
   }
   return [...m.values()].sort((a, b) => (b.shared - a.shared) || a.name.localeCompare(b.name, 'ro'));
 }
