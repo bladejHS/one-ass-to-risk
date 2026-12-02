@@ -205,12 +205,7 @@ actions.about = () => openSheet(() => `<div class="sheet-head"><div><h3>Despre W
   <div class="sheet-body about">${mark('m-about')}<p><b>WorkShift</b> — Turele tale, mereu sub control!</p><p class="muted">Produs independent, fără legătură oficială cu MAI sau Poliția Română și fără însemne instituționale. Datele stau doar pe telefonul tău; nu păstrează informații operative, cazuri, dosare sau trasee.</p><p class="muted small">Calculul salarial e o estimare pe baza Legii-cadru nr. 153/2017 și a Legii nr. 141/2025; fluturașul oficial este cel valabil.</p></div>`);
 document.addEventListener('change', e => {
   if (e.target.id !== 'avatar-in' || !e.target.files[0]) return;
-  const f = e.target.files[0]; const img = new Image(); img.onload = () => {
-    const c = document.createElement('canvas'); const s = 256; c.width = c.height = s; const g = c.getContext('2d');
-    const r = Math.max(s / img.width, s / img.height); const w = img.width * r, h = img.height * r; g.drawImage(img, (s - w) / 2, (s - h) / 2, w, h);
-    S.profile.foto = c.toDataURL('image/jpeg', 0.85); audit('Fotografie de profil schimbată'); save(); toast('Fotografie salvată'); nav.refresh(0, true);
-    import('../cloud.js').then(m => { if (m.user()) m.syncUp().catch(() => {}); });
-  }; img.src = URL.createObjectURL(f);
+  const f = e.target.files[0]; e.target.value = ''; const img = new Image(); img.onload = () => cropPhoto(img); img.src = URL.createObjectURL(f);
 });
 
 /* ── generic validated form in a sheet ── */
@@ -461,4 +456,41 @@ export function register() {
       el.classList.add('out'); setTimeout(() => el.remove(), 450); res();
     });
   });
+}
+
+/* 2026-12-02, the user: "la poza de profil adaugă redimensionare". The photo opens in a round frame: drag to move,
+   pinch or the slider to zoom, then Salvează (256 px, what goes on the profile and to the team). */
+function cropPhoto(img) {
+  let z = 1, x = 0, y = 0; const V = 260; const base = Math.max(V / img.width, V / img.height);
+  openSheet(() => `<div class="sheet-head"><div><h3>Potrivește poza</h3><p class="muted small">Trage ca s-o muți, ciupește sau folosește bara ca s-o mărești.</p></div><button class="icon-btn" data-act="close" aria-label="Închide">${ic('x')}</button></div>
+    <div class="sheet-body"><div class="crop" id="crop"><canvas id="crop-cv" width="${V * 2}" height="${V * 2}"></canvas><i class="crop-ring"></i></div>
+      <input type="range" id="crop-z" min="1" max="4" step="0.01" value="1" aria-label="Mărire">
+      <div class="btn-row"><button class="btn ghost" data-act="crop-rot">${ic('loop')} Rotește</button><button class="btn primary" data-act="crop-save">${ic('check')} Salvează</button></div></div>`);
+  let rot = 0;
+  const cv = document.getElementById('crop-cv'); const g = cv.getContext('2d');
+  const size = () => { const r = rot % 2 ? [img.height, img.width] : [img.width, img.height]; const b = Math.max(V / r[0], V / r[1]); return { w: r[0] * b * z, h: r[1] * b * z }; };
+  const clampXY = () => { const { w, h } = size(); x = Math.min((w - V) / 2, Math.max(-(w - V) / 2, x)); y = Math.min((h - V) / 2, Math.max(-(h - V) / 2, y)); };
+  const draw = (ctx, S2, scale) => { ctx.save(); ctx.clearRect(0, 0, S2, S2); ctx.translate(S2 / 2 + x * scale, S2 / 2 + y * scale); ctx.rotate(rot * Math.PI / 2);
+    const b = Math.max(V / (rot % 2 ? img.height : img.width), V / (rot % 2 ? img.width : img.height)) * z * scale; ctx.drawImage(img, -img.width * b / 2, -img.height * b / 2, img.width * b, img.height * b); ctx.restore(); };
+  const paint = () => { clampXY(); draw(g, V * 2, 2); };
+  paint();
+  const zr = document.getElementById('crop-z'); zr.addEventListener('input', () => { z = +zr.value; paint(); });
+  // drag + pinch
+  const pts = new Map(); let last = null, pinch0 = null;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = [e.clientX, e.clientY]; if (pts.size === 2) { const [a, b2] = [...pts.values()]; pinch0 = { d: Math.hypot(a[0] - b2[0], a[1] - b2[1]), z }; } });
+  cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2 && pinch0) { const [a, b2] = [...pts.values()]; z = Math.min(4, Math.max(1, pinch0.z * Math.hypot(a[0] - b2[0], a[1] - b2[1]) / pinch0.d)); zr.value = z; }
+    else if (last) { const k = V / cv.getBoundingClientRect().width; x += (e.clientX - last[0]) * k; y += (e.clientY - last[1]) * k; last = [e.clientX, e.clientY]; }
+    paint(); });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = null; last = pts.size ? [...pts.values()][0] : null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); z = Math.min(4, Math.max(1, z * (e.deltaY < 0 ? 1.08 : .93))); zr.value = z; paint(); }, { passive: false });
+  actions['crop-rot'] = () => { rot = (rot + 1) % 4; x = y = 0; paint(); };
+  actions['crop-save'] = () => {
+    const out = document.createElement('canvas'); out.width = out.height = 256; const k = 256 / V; const sx = x, sy = y;
+    const o = out.getContext('2d'); o.save(); o.translate(128 + sx * k, 128 + sy * k); o.rotate(rot * Math.PI / 2);
+    const b = Math.max(V / (rot % 2 ? img.height : img.width), V / (rot % 2 ? img.width : img.height)) * z * k; o.drawImage(img, -img.width * b / 2, -img.height * b / 2, img.width * b, img.height * b); o.restore();
+    S.profile.foto = out.toDataURL('image/jpeg', 0.88); audit('Fotografie de profil schimbată'); save(); closeSheet(); toast('Fotografie salvată'); nav.refresh(0, true);
+    import('../cloud.js').then(m => { if (m.user()) m.syncUp().catch(() => {}); });
+  };
 }
