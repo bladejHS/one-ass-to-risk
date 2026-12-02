@@ -1,4 +1,4 @@
-import { canonical } from '../people.js';
+import { canonical, samePeople } from '../people.js';
 // Acasă, Calendar, Detalii / Adăugare tură, Pontaj, Salariu, Rapoarte.
 import { S, save, typeById, durationH, audit, newId } from '../store.js';
 import { MONTHS, DOW, DOW_SHORT, DOW_MON, key, keyOf, parseKey, daysIn, addDays, monIndex, todayKey, shiftMonth, longDate } from '../dates.js';
@@ -162,14 +162,29 @@ function calHero(y, m, p) {
 function crewHTML(k) {
   if (!Object.keys(S.roster || {}).length) return '';
   const groups = new Map();
-  const push = (id, name, me) => { const t = typeById(id); if (!t || !t.work) return; if (!groups.has(t.id)) groups.set(t.id, []); groups.get(t.id).push({ name, me }); };
-  if (S.shifts[k]) push(S.shifts[k], fullName() || 'Tu', true);
-  for (const [nm, days] of Object.entries(S.roster)) if (days[k]) push(days[k], canonical(nm), false);
-  const order = S.types.map(t => t.id);
-  const rows = [...groups.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([id, ps]) => { const t = typeById(id);
+  // one person once per day: names read twice from a planning (same person, different spelling) are merged
+  const push = (id, name, me) => { const t = typeById(id); if (!t || !t.work) return; if (!groups.has(t.id)) groups.set(t.id, []); const g = groups.get(t.id);
+    const dup = g.find(p => samePeople(p.name, name)); if (dup) { if (me) { dup.me = true; dup.name = name; } else if (name.length < dup.name.length && !dup.me) dup.name = name; return; }
+    g.push({ name, me }); };
+  const myName = fullName() || 'Tu';
+  if (S.shifts[k]) push(S.shifts[k], myName, true);
+  for (const [nm, days] of Object.entries(S.roster)) if (days[k]) { const c = canonical(nm); if (S.shifts[k] && samePeople(c, myName)) continue; push(days[k], c, false); }
+  const order = S.types.map(t => t.id); const now = Date.now();
+  const faces = S.teamFaces || {};
+  const face = p => { const url = faces[p.me ? (S.cloudName || '') : p.name] || (p.me ? S.profile.foto : '');
+    const ini = p.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+    return url ? `<img src="${esc(url)}" alt="">` : `<i>${esc(ini)}</i>`; };
+  const rows = [...groups.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([id, ps], gi) => { const t = typeById(id);
     ps.sort((a, b) => (b.me - a.me) || a.name.localeCompare(b.name, 'ro'));
-    return `<div class="crew-row" style="--c:${t.color}"><div class="cr-t"><b>${esc(t.name)}</b><small>${t.start ? `${t.start}–${t.end}` : ''} · ${ps.length} ${ps.length === 1 ? 'polițist' : 'polițiști'}</small></div>
-      <div class="cr-n">${ps.map(p => { const sw = S.swapMarks?.[p.me ? S.cloudName : p.name]?.[k]; return `<span class="${p.me ? 'me' : ''} ${sw ? 'sw' : ''}" ${sw ? `title="Schimb cu ${esc(sw)}"` : ''}>${sw ? '⇄ ' : ''}${esc(p.me ? `${p.name} (tu)` : p.name)}</span>`; }).join('')}</div></div>`; }).join('');
+    // live: is this shift running right now?
+    let live = '';
+    if (t.start && t.end) { const s0 = new Date(`${k}T${t.start}:00`); let e0 = new Date(`${k}T${t.end}:00`); if (e0 <= s0) e0 = new Date(e0.getTime() + 864e5);
+      if (now >= s0 && now < e0) { const pct = Math.round((now - s0) / (e0 - s0) * 100); live = `<div class="cw-live"><span>● Acum în tură</span><div class="cw-bar"><i style="width:${pct}%"></i></div><em>${pct}%</em></div>`; } }
+    const night = t.start && (+t.start.slice(0, 2) >= 18 || +t.start.slice(0, 2) < 5);
+    return `<div class="cw ${night ? 'night' : ''}" style="--c:${t.color};--i:${gi}">
+      <div class="cw-head"><span class="cw-code">${esc(t.code)}</span><div class="cw-t"><b>${esc(t.name)}</b><small>${t.start ? `${t.start} – ${t.end}` : ''}</small></div><span class="cw-n">${ic('users')} ${ps.length}</span></div>
+      ${live}
+      <div class="cw-people">${ps.map((p, pi) => { const sw = S.swapMarks?.[p.me ? S.cloudName : p.name]?.[k]; return `<span class="cw-p ${p.me ? 'me' : ''} ${sw ? 'sw' : ''}" style="--j:${pi}" ${sw ? `title="Schimb cu ${esc(sw)}"` : ''}>${face(p)}<b>${esc(p.me ? 'Tu' : p.name)}</b>${sw ? '<em>⇄ schimb</em>' : ''}</span>`; }).join('')}</div></div>`; }).join('');
   return `<section class="crew"><h3>${ic('users')} Cine e pe schimburi</h3>${rows || '<p class="muted small">Nimeni din planificare nu lucrează în ziua asta.</p>'}</section>`;
 }
 function daySummary(k) {

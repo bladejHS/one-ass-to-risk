@@ -824,3 +824,23 @@ body.sub-page .tabs { transform: translate3d(0, 150%, 0); }
 .crop canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
 .crop-ring { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at center, transparent 128px, rgba(0, 0, 0, .55) 129px); } .crop-ring::after { content: ''; position: absolute; inset: 1px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .85); }
 #crop-z { width: 100%; margin-bottom: 12px; accent-color: var(--blue); }
+
+/* who's on each shift, v2 (2026-12-02) */
+.crew { padding: 14px 12px; }
+.cw { position: relative; overflow: hidden; margin-top: 10px; padding: 12px; border-radius: 18px; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 22%, var(--surface)) 0%, var(--surface) 65%); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); box-shadow: 0 10px 24px -16px var(--c); animation: in-up .45s var(--ease) both; animation-delay: calc(var(--i) * 70ms); }
+.cw.night { background: radial-gradient(1px 1px at 80% 20%, rgba(255,255,255,.6), transparent), radial-gradient(1px 1px at 92% 45%, rgba(255,255,255,.4), transparent), linear-gradient(150deg, color-mix(in srgb, var(--c) 26%, #070b1d) 0%, var(--surface) 70%); }
+.cw-head { display: flex; align-items: center; gap: 10px; }
+.cw-code { flex: none; min-width: 44px; height: 44px; padding: 0 8px; border-radius: 14px; display: grid; place-items: center; font-size: 17px; font-weight: 900; color: #fff; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 85%, #fff), var(--c)); box-shadow: 0 6px 16px -6px var(--c); }
+.cw-t { flex: 1; display: grid; } .cw-t b { font-size: 15px; } .cw-t small { font-size: 12px; color: var(--text2); font-weight: 700; }
+.cw-n { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 800; color: color-mix(in srgb, var(--c) 60%, #fff); background: color-mix(in srgb, var(--c) 18%, transparent); } .cw-n .ic { width: 14px; height: 14px; }
+.cw-live { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 11.5px; font-weight: 800; } .cw-live span { color: #6EE7B7; white-space: nowrap; animation: cw-blink 1.6s ease-in-out infinite; } .cw-live em { font-style: normal; color: var(--text2); }
+.cw-bar { flex: 1; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .08); overflow: hidden; } .cw-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--c), #6EE7B7); }
+@keyframes cw-blink { 50% { opacity: .45; } }
+.cw-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; margin-top: 10px; }
+.cw-p { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px 6px 6px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .06); animation: in-up .35s var(--ease) both; animation-delay: calc(var(--i) * 70ms + var(--j) * 35ms); }
+.cw-p img, .cw-p i { flex: none; width: 30px; height: 30px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 900; color: #fff; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 80%, #fff), color-mix(in srgb, var(--c) 70%, #000)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 40%, transparent); }
+.cw-p b { min-width: 0; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cw-p.me { background: color-mix(in srgb, var(--c) 35%, transparent); border-color: var(--c); box-shadow: 0 0 16px -6px var(--c); } .cw-p.me b { font-weight: 900; }
+.cw-p.sw { border-color: #F59E0B; background: rgba(245, 158, 11, .14); } .cw-p em { font-style: normal; font-size: 10px; font-weight: 800; color: #F59E0B; white-space: nowrap; }
+[data-theme="light"] .cw-p { background: rgba(7, 26, 53, .04); border-color: rgba(7, 26, 53, .08); }
+@media (prefers-reduced-motion: reduce) { .cw, .cw-p, .cw-live span { animation: none; } }

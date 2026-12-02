@@ -92,6 +92,7 @@ export async function team() {
   const c = await client(); const prof = await myProfile(); if (!prof?.team_id) return { prof, members: [] };
   const [{ data: ps }, { data: rs }] = await Promise.all([c.from('profiles').select('*').eq('team_id', prof.team_id), c.from('rosters').select('*').eq('team_id', prof.team_id)]);
   const roster = Object.fromEntries((rs || []).map(r => [r.user_id, r.shifts || {}]));
+  const faces = {}; for (const p of ps || []) if (p.avatar_url && p.roster_name) faces[p.roster_name] = p.avatar_url; S.teamFaces = faces; save();
   return { prof, members: (ps || []).map(p => ({ ...p, shifts: roster[p.id] || {}, me: p.id === me.id })).sort((a, b) => (b.me - a.me) || a.display_name.localeCompare(b.display_name, 'ro')) };
 }
 
