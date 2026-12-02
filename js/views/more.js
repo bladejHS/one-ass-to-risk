@@ -27,8 +27,9 @@ function colleagues() {
   };
   for (const c of S.team) add(c.name, { ...c, shared: 0, next: null });
   const tk = todayKey();
-  // colleagues from the planning (mine or the team's): new people show up, nobody twice
-  for (const nm of Object.keys(S.roster || {})) add(nm, { id: 'roster-' + nm, name: nm, role: 'Din planificare', auto: true, shared: 0, next: null });
+  // colleagues from my own imported planning; the team planning that comes through the sync stays out of this list
+  // (2026-12-02, the user: "la Echipă șterge ce se adăugase după ce s-a sincronizat cu restul colegilor")
+  if (!S.cloudRosterAt) for (const nm of Object.keys(S.roster || {})) add(nm, { id: 'roster-' + nm, name: nm, role: 'Din planificare', auto: true, shared: 0, next: null });
   for (const [k, d] of Object.entries(S.days)) for (const p of d.partners || []) {
     const c = add(p, { id: 'auto-' + p, name: p, role: 'Coleg de tură', auto: true, shared: 0, next: null }); if (!c) continue;
     if (k.slice(0, 7) === tk.slice(0, 7)) c.shared++; if (k >= tk && (!c.next || k < c.next)) c.next = k;
