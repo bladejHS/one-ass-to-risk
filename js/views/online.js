@@ -125,7 +125,8 @@ export function bootCloud() {
   if (known()) cloud.client().catch(() => {});
   Promise.resolve().then(() => cloud.onCloud(ev => {
     if (ev.type === 'alarm') import('./patrol.js').then(m => m.showAlarm(ev.row));
-    if (ev.type === 'alarm-response' || ev.type === 'alarm') import('./patrol.js').then(m => m.invalidate());
+    if (ev.type === 'alarm-response' || ev.type === 'alarm' || ev.type === 'alarm-update' || ev.type === 'team' || ev.type === 'roster') import('./patrol.js').then(m => m.invalidate());
+    if (ev.type === 'team' && ui.route === 'cal') nav.refresh(0, true);
     if (ev.type === 'alarm-response' && ev.row?.accept) cloud.activeAlarms().then(list => { if (list.some(a => a.mine && a.id === ev.row.alarm_id)) { toast('Cealaltă echipă este pe drum!', 'ok'); try { navigator.vibrate?.([100, 60, 100]); } catch { /* */ } if (ui.route === 'patrula') nav.refresh(0, true); } });
     if (ev.type === 'roster' && (ui.route === 'cal' || ui.route === 'home')) nav.refresh(0, true);
     if (ev.type === 'incoming' && ev.row?.status === 'pending') toast('Ai o cerere nouă de schimb de tură', 'ok');

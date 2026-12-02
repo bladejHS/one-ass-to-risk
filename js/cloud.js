@@ -200,18 +200,23 @@ export async function respondAlarm(id, accept) { const c = await client(); const
 export async function resolveAlarm(id) { const c = await client(); await c.from('alarms').update({ resolved_at: new Date().toISOString() }).eq('id', id); }
 
 // ── location of the patrol (only while someone shares it; latest point only, expires) ──
-let watch = null, lastSent = 0;
+let watch = null, lastSent = 0, wake = null;
+/** Resume sharing after the app comes back (the location stops while the phone is locked). */
+export function resumeLocation() { if (S.locUntil && new Date(S.locUntil) > new Date() && watch == null && me) shareLocation(new Date(S.locUntil).getTime()).catch(() => {}); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { resumeLocation(); if (watch != null && !wake) navigator.wakeLock?.request('screen').then(w => { wake = w; }).catch(() => {}); } });
 export const sharing = () => watch != null;
-export async function shareLocation(hours = 1) {
+export async function shareLocation(untilMs) {
   const c = await client(); const prof = await myProfile(); if (!prof?.team_id) throw new Error('Intră întâi într-o echipă');
   if (!navigator.geolocation) throw new Error('Telefonul nu dă locația');
-  const until = new Date(Date.now() + hours * 3600e3).toISOString(); S.locUntil = until; save();
-  const send = async p => { if (Date.now() - lastSent < 15000) return; lastSent = Date.now(); if (new Date(S.locUntil) < new Date()) { stopLocation(); return; }
+  const until = new Date(Math.min(untilMs || Date.now() + 3600e3, Date.now() + 12.9 * 3600e3)).toISOString(); S.locUntil = until; save();
+  const send = async p => { if (Date.now() - lastSent < 3000) return; lastSent = Date.now(); if (new Date(S.locUntil) < new Date()) { stopLocation(); return; }
     await c.from('locations').upsert({ user_id: me.id, team_id: prof.team_id, lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, updated_at: new Date().toISOString(), expires_at: S.locUntil }); };
   if (watch != null) navigator.geolocation.clearWatch(watch);
-  watch = navigator.geolocation.watchPosition(p => send(p).catch(() => {}), () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
+  watch = navigator.geolocation.watchPosition(p => send(p).catch(() => {}), () => {}, { enableHighAccuracy: true, maximumAge: 2000 });
+  // keep the screen on while sharing (the browser stops the location when the phone locks)
+  try { wake = await navigator.wakeLock?.request('screen'); } catch { /* */ }
 }
-export async function stopLocation() { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; S.locUntil = null; save(); try { const c = await client(); await c.from('locations').delete().eq('user_id', me.id); } catch { /* */ } }
+export async function stopLocation() { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; try { await wake?.release(); } catch { /* */ } wake = null; S.locUntil = null; save(); try { const c = await client(); await c.from('locations').delete().eq('user_id', me.id); } catch { /* */ } }
 export async function teamLocations() {
   const c = await client(); const prof = await myProfile(); if (!prof?.team_id) return [];
   const [{ data: locs }, { data: ps }] = await Promise.all([c.from('locations').select('*').eq('team_id', prof.team_id), c.from('profiles').select('id, display_name, avatar_url').eq('team_id', prof.team_id)]);
@@ -239,6 +244,12 @@ export function subscribeTeam(teamId) {
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'alarms', filter: `team_id=eq.${teamId}` }, p => { if (p.new.from_user !== me?.id) emit({ type: 'alarm', row: p.new }); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'alarm_responses', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'alarm-response', row: p.new }))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'team_rosters', filter: `team_id=eq.${teamId}` }, () => pullTeamRoster().catch(() => {}))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'locations', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'loc', row: p.new, old: p.old }))
+    // everything a colleague changes shows up here at once: name, photo, sleep, own shifts, the team's name
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'team', row: p.new }))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'rosters', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'team', row: p.new }))
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'teams', filter: `id=eq.${teamId}` }, p => emit({ type: 'team', row: p.new }))
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'alarms', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'alarm-update', row: p.new }))
     .subscribe();
 }
-export async function startTeam() { const prof = await myProfile(); if (prof?.team_id) { subscribeTeam(prof.team_id); await pullTeamRoster().catch(() => {}); } return prof; }
+export async function startTeam() { const prof = await myProfile(); if (prof?.team_id) { subscribeTeam(prof.team_id); await pullTeamRoster().catch(() => {}); resumeLocation(); } return prof; }

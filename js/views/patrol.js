@@ -6,6 +6,12 @@ import { $, esc, toast, actions, ui, nav, haptic, busy, openSheet, closeSheet, l
 import { ic } from '../icons.js';
 import { pageHead } from './shared.js';
 import * as cloud from '../cloud.js';
+import { spanOf } from '../model.js';
+import { addDays, todayKey } from '../dates.js';
+
+/** End of the shift I'm in now (also a night shift that started yesterday); null when I'm not on duty. */
+function shiftEnd() { const now = Date.now(); for (const k of [todayKey(), addDays(todayKey(), -1)]) { const sp = spanOf(k); if (sp && sp.t.work && sp.s.getTime() - 30 * 6e4 <= now && sp.e.getTime() > now) return sp.e.getTime(); } return null; }
+const hhmm = ms => new Date(ms).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
 
 const KINDS = ['Am nevoie de sprijin', 'Agresiune', 'Urmărire', 'Accident', 'Persoană înarmată', 'Altul'];
 let st = { prof: null, alarms: [], loading: false, push: null };
@@ -44,7 +50,7 @@ export function viewPatrol() {
         <button class="btn ghost" data-act="al-done" data-id="${a.id}">Închide</button></div>`).join('')}</section>` : ''}
     <section class="card"><div class="card-head"><h2>Locația patrulei</h2></div>
       <button class="btn primary wide" data-act="loc-map">${ic('eye')} Vezi unde e patrula</button>
-      <label class="switch-row"><span><b>Îmi partajez locația</b><small>${cloud.sharing() ? `Activ până la ${new Date(S.locUntil).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' })}. Doar cât aplicația e deschisă.` : 'Colegii din echipă îți văd poziția, doar ultima, timp de 1 oră.'}</small></span><input type="checkbox" data-act="loc-share" ${cloud.sharing() ? 'checked' : ''}><i></i></label></section>
+      <label class="switch-row"><span><b>Îmi partajez locația</b><small>${cloud.sharing() ? `Activ până la ${hhmm(new Date(S.locUntil).getTime())}, la finalul turei. Se actualizează în timp real, cât aplicația e deschisă (ecranul rămâne aprins).` : shiftEnd() ? `Colegii din echipă îți văd poziția în timp real, până la finalul turei (${hhmm(shiftEnd())}).` : 'Nu ești în tură acum: o pornești pentru 1 oră.'}</small></span><input type="checkbox" data-act="loc-share" ${cloud.sharing() ? 'checked' : ''}><i></i></label></section>
     <section class="card"><div class="card-head"><h2>Primire alarme</h2></div>
       <label class="switch-row"><span><b>Alarme cu telefonul închis</b><small>${st.push ? 'Pornit pe telefonul ăsta.' : 'Notificare cu sunet chiar dacă aplicația e închisă. Pe iPhone merge doar cu aplicația pusă pe ecranul principal.'}</small></span><input type="checkbox" data-act="push-on" ${st.push ? 'checked' : ''}><i></i></label>
       <label class="switch-row"><span><b>Somn</b><small>${S.settings.sleeping ? 'Dormi: nu primești alarme până oprești.' : 'Pornește când dormi și nu vrei să primești alarme.'}</small></span><input type="checkbox" data-act="sleep" ${S.settings.sleeping ? 'checked' : ''}><i></i></label>
@@ -80,7 +86,7 @@ actions['al-no'] = el => busy(el, () => cloud.respondAlarm(el.dataset.id, false)
 actions['al-done'] = el => busy(el, () => cloud.resolveAlarm(el.dataset.id)).then(() => { st.ready = false; nav.refresh(0, true); });
 actions.sleep = el => cloud.setSleeping(el.checked).then(() => { toast(el.checked ? 'Somn: nu primești alarme' : 'Primești din nou alarme'); nav.refresh(0, true); });
 actions['push-on'] = el => { if (!el.checked) { toast('Le oprești din Setări → Notificări → WorkShift'); el.checked = true; return; } el.checked = false; cloud.enablePush().then(() => { st.push = true; toast('Alarmele vin și cu telefonul închis', 'ok'); nav.refresh(0, true); }).catch(e => toast(e.message, 'err')); };
-actions['loc-share'] = el => { (el.checked ? cloud.shareLocation(1) : cloud.stopLocation()).then(() => { toast(el.checked ? 'Locația ta e vizibilă echipei 1 oră' : 'Nu mai partajezi locația'); nav.refresh(0, true); }).catch(e => { el.checked = false; toast(e.message, 'err'); }); };
+actions['loc-share'] = el => { const end = shiftEnd() || Date.now() + 3600e3; (el.checked ? cloud.shareLocation(end) : cloud.stopLocation()).then(() => { toast(el.checked ? `Locația ta e vizibilă echipei până la ${hhmm(end)}` : 'Nu mai partajezi locația'); nav.refresh(0, true); }).catch(e => { el.checked = false; toast(e.message, 'err'); }); };
 
 /* the map */
 async function leaflet() {
@@ -98,7 +104,19 @@ actions['loc-map'] = async el => {
     const pts = [...locs.map(l => [l.lat, l.lng]), ...alarms.filter(a => a.lat != null).map(a => [a.lat, a.lng])];
     const map = L.map(box, { zoomControl: true }).setView(pts[0] || [44.4268, 26.1025], pts.length ? 15 : 11);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
-    for (const l of locs) L.marker([l.lat, l.lng], { icon: L.divIcon({ className: 'pt-pin', html: l.who.avatar_url ? `<img src="${esc(l.who.avatar_url)}">` : `<span>${esc((l.who.display_name || '?')[0])}</span>`, iconSize: [40, 40] }) }).addTo(map).bindPopup(esc(l.who.display_name || 'Coleg'));
+    const pin = who => L.divIcon({ className: 'pt-pin', html: who.avatar_url ? `<img src="${esc(who.avatar_url)}">` : `<span>${esc((who.display_name || '?')[0])}</span>`, iconSize: [40, 40] });
+    const marks = new Map(); const people = new Map(locs.map(l => [l.user_id, l.who]));
+    for (const l of locs) marks.set(l.user_id, L.marker([l.lat, l.lng], { icon: pin(l.who) }).addTo(map).bindPopup(esc(l.who.display_name || 'Coleg')));
+    // live: every new position moves the pin (realtime), a stopped share removes it
+    const off = cloud.onCloud(async ev => {
+      if (ev.type !== 'loc') return;
+      if (!document.body.contains(box)) { off(); return; }
+      const r = ev.row; const id = r?.user_id || ev.old?.user_id;
+      if (!r?.lat || new Date(r.expires_at) < new Date()) { marks.get(id)?.remove(); marks.delete(id); return; }
+      if (marks.has(id)) { marks.get(id).setLatLng([r.lat, r.lng]); return; }
+      if (!people.has(id)) { try { const t = await cloud.team(); for (const m of t.members) people.set(m.id, m); } catch { /* */ } }
+      const w = people.get(id) || {}; marks.set(id, L.marker([r.lat, r.lng], { icon: pin(w) }).addTo(map).bindPopup(esc(w.display_name || 'Coleg')));
+    });
     for (const a of alarms.filter(x => x.lat != null)) L.circleMarker([a.lat, a.lng], { radius: 14, color: '#EF4444', fillColor: '#EF4444', fillOpacity: .5 }).addTo(map).bindPopup(`ALARMĂ: ${esc(a.kind)}`);
     if (pts.length > 1) map.fitBounds(pts, { padding: [30, 30] });
     setTimeout(() => map.invalidateSize(), 250);
@@ -106,15 +124,23 @@ actions['loc-map'] = async el => {
 };
 
 /* the red screen, when an alarm arrives with the app open (or the notification is tapped) */
-let siren = null;
+let siren = null, AC = null;
+// iPhone plays sound only after a touch: the audio is unlocked on the first touch in the app, so a later alarm rings
+const unlock = () => { try { AC ||= new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); const b = AC.createBuffer(1, 1, 22050); const s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0); } catch { /* */ } };
+document.addEventListener('pointerdown', unlock, { passive: true });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && AC && AC.state !== 'running') AC.resume().catch(() => {}); });
 function startSiren() {
   try {
-    const A = new (window.AudioContext || window.webkitAudioContext)(); const o = A.createOscillator(), g = A.createGain();
-    o.type = 'sawtooth'; o.connect(g); g.connect(A.destination); g.gain.value = .25; o.start();
-    let up = true; const iv = setInterval(() => { o.frequency.linearRampToValueAtTime(up ? 1300 : 650, A.currentTime + .5); up = !up; }, 500);
-    siren = { stop: () => { clearInterval(iv); try { o.stop(); A.close(); } catch { /* */ } } };
-  } catch { /* sound blocked until the screen is touched */ }
-  try { navigator.vibrate?.([500, 200, 500, 200, 500]); } catch { /* */ }
+    unlock(); const A = AC; const g = A.createGain(); g.gain.value = .9; g.connect(A.destination);
+    const o1 = A.createOscillator(), o2 = A.createOscillator(); o1.type = 'square'; o2.type = 'sawtooth'; o2.detune.value = 12;
+    const f = A.createGain(); f.gain.value = .5; o1.connect(f); o2.connect(f); f.connect(g); o1.start(); o2.start();
+    let up = true; const sweep = () => { const t = A.currentTime; for (const o of [o1, o2]) { o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime(up ? 650 : 1400, t); o.frequency.linearRampToValueAtTime(up ? 1400 : 650, t + .45); } up = !up; };
+    sweep(); const iv = setInterval(sweep, 450);
+    const vib = setInterval(() => { try { navigator.vibrate?.([400, 150, 400]); } catch { /* */ } }, 1200);
+    siren = { stop: () => { clearInterval(iv); clearInterval(vib); try { o1.stop(); o2.stop(); g.disconnect(); } catch { /* */ } } };
+  } catch { /* no sound possible here; the red screen and vibration stay */ }
+  // a second chance: if the sound was still blocked, it starts at the first touch on the red screen
+  if (AC && AC.state !== 'running') document.querySelector('.alarm-screen')?.addEventListener('pointerdown', () => AC.resume(), { once: true });
 }
 /** Something changed on the server: the Patrula screen reloads. */
 export function invalidate() { st.at = 0; if (ui.route === 'patrula') load(); }
