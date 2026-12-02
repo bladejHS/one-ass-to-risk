@@ -12,6 +12,7 @@ import { viewMerits } from './views/merits.js';
 import { viewOnline, bootCloud } from './views/online.js';
 import { viewPatrol, askTeamCode, showAlarm, askPhone } from './views/patrol.js';
 import { viewSwap } from './views/swap.js';
+import { viewNames } from './views/names.js';
 
 const TABS = [['home', 'home', 'Acasă'], ['cal', 'cal', 'Calendar'], ['patrula', 'shield', 'Patrula'], ['pontaj', 'clock', 'Pontaj'], ['salariu', 'wallet', 'Salariu'], ['profil', 'user', 'Profil']];
 const ROUTES = {
@@ -33,6 +34,7 @@ const ROUTES = {
   colegi: { back: 'home', render: viewOnline, title: 'Colegii online' },
   patrula: { tab: 'patrula', render: viewPatrol, title: 'Patrula' },
   schimb: { back: 'home', render: viewSwap, title: 'Schimb de tură' },
+  nume: { back: 'cal', render: viewNames, title: 'Verifică numele' },
 };
 const scrollMem = {};
 let depth = 0, lastRoute = null, hiddenAt = 0;

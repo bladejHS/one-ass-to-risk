@@ -1,4 +1,4 @@
-import { canonical } from '../people.js';
+import { canonical, matchName } from '../people.js';
 // Import of the monthly planning: photo (cell-by-cell reader), Excel/CSV, pasted text, rotation.
 import { S, save, typeById, newId, nextColor, audit } from '../store.js';
 import { MONTHS, DOW_MON, key, daysIn, monIndex, longDate, shiftMonth } from '../dates.js';
@@ -293,12 +293,20 @@ function applyImport() {
       for (const e of resolveEntries(cand)) { let id = idOfResolved(I, e.r); if (id && id.startsWith('new:')) id = created[id.slice(4)] || null; if (id) row[e.key] = id; else delete row[e.key]; }
     });
   }
+  // names I should check: guessed matches, odd reads, and people I don't know yet (once I have a list)
+  if (R.candidates.length > 1) {
+    const review = [];
+    R.candidates.forEach((cand, i) => { if (i === I.me || !isPerson(cand.label)) return; const raw = prettyName(cand.label); const m = matchName(raw);
+      if (m.how === 'guess' || (m.how === 'new' && S.team.length)) review.push({ raw, suggest: m.name, how: m.how }); });
+    S.nameReview = review.filter((r, i, a) => a.findIndex(x => x.raw === r.raw) === i);
+    if (S.nameReview.length) { S.notifs.unshift({ id: 'names-' + Date.now(), kind: 'swap', title: `Verifică ${S.nameReview.length} ${S.nameReview.length === 1 ? 'nume' : 'nume'} din planificare`, body: 'Nu sunt sigur cine sunt. Atinge ca să le confirmi sau să le corectezi.', go: 'nume', read: false, c: Date.now() }); }
+  }
   save();
   // the team gets the whole planning, so colleagues don't have to import it
   try { if (localStorage.getItem('ws:team')) { const meC = R.candidates[I.me]; import('../cloud.js').then(c => c.client().then(() => c.pushTeamRoster(meC ? prettyName(meC.label) : '')).then(ok => ok && toast('Planificarea a fost trimisă echipei'))).catch(() => {}); } } catch { /* */ }
   const nCrew = Object.keys(crew).length;
   toast(`Gata — ${n} zile${nCrew ? ` · colegi în ${nCrew} ture` : ''}`);
-  nav.go('cal');
+  nav.go(S.nameReview?.length ? 'nume' : 'cal');
 }
 
 async function loadXLSX() {

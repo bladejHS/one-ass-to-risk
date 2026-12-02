@@ -30,6 +30,7 @@ export function knownAs(raw) {
   for (const [ak, to] of Object.entries(al)) if (samePerson(ak, k) || nearPerson(ak, k)) return to;
   const near = team.filter(t => nearPerson(t.k, k)); if (near.length === 1) return near[0].n;
   if (near.length > 1) { const best = near.map(t => ({ ...t, s: nameScore(t.n, raw) })).sort((a, b) => b.s - a.s); if (best[0].s > best[1].s + .5) return best[0].n; }
+  const loose = team.filter(t => samePeopleLoose(t.n, raw)); if (loose.length === 1) return loose[0].n;
   return null;
 }
 /** The name to use: my colleague if I have them, else the name as read. */
@@ -62,4 +63,18 @@ export function samePeopleLoose(a, b) {
   const restA = A.filter(w => w !== fam), restB = B.filter(v => !near(fam, v));
   if (!restA.length || !restB.length) return true;
   return restA.some(w => restB.some(v => w.slice(0, 3) === v.slice(0, 3)));
+}
+
+/** How sure the match is: 'sure' (my correction or the same words), 'guess' (near spelling / short form), 'new'. */
+export function matchName(raw) {
+  const k = personKey(raw); if (!k) return { name: raw, how: 'new' };
+  const al = S.nameAlias || {};
+  if (al[k]) return { name: al[k], how: 'sure' };
+  const team = (S.team || []).map(t => ({ n: t.name, k: personKey(t.name) }));
+  const exact = team.filter(t => samePerson(t.k, k)); if (exact.length === 1) return { name: exact[0].n, how: 'sure' };
+  const g = knownAs(raw); if (g) return { name: g, how: 'guess' };
+  const loose = team.filter(t => samePeopleLoose(t.n, raw)); if (loose.length === 1) return { name: loose[0].n, how: 'guess' };
+  // the read itself looks unsure: a grade glued to the name, a lonely letter, digits
+  const odd = /\d/.test(raw) || personKey(raw).split(' ').length < 2 || /^(ag|agt|insp|sinsp|asp)[a-z]{4,}/i.test(raw.trim().split(/\s+/)[0] || '');
+  return { name: raw, how: odd ? 'guess' : 'new' };
 }
