@@ -1,3 +1,4 @@
+import { canonical } from '../people.js';
 // Import of the monthly planning: photo (cell-by-cell reader), Excel/CSV, pasted text, rotation.
 import { S, save, typeById, newId, nextColor, audit } from '../store.js';
 import { MONTHS, DOW_MON, key, daysIn, monIndex, longDate, shiftMonth } from '../dates.js';
@@ -137,7 +138,7 @@ function crewByDay(I) {
   const R = I.res; if (!R || R.candidates.length < 2) return out;
   const mine = resolveEntries(R.candidates[I.me]);
   const others = R.candidates.map((c, i) => ({ c, i })).filter(({ c, i }) => i !== I.me && isPerson(c.label))
-    .map(({ c }) => ({ name: prettyName(c.label), by: Object.fromEntries(resolveEntries(c).map(e => [e.key, e])) }));
+    .map(({ c }) => ({ name: canonical(prettyName(c.label)), by: Object.fromEntries(resolveEntries(c).map(e => [e.key, e])) }));
   for (const e of mine) {
     const a = finalId(I, e); const t = typeById(a);
     if (!a || (t && !(t.work && t.start))) continue;
@@ -281,13 +282,14 @@ function applyImport() {
   const [y, m] = mk.split('-').map(Number);
   ui.cal = { y, m: m - 1 };
   ui.imp = null; ui.calView = 'month';
-  for (const nm of new Set(Object.values(crew).flat())) if (!S.team.some(t => t.name === nm)) S.team.push({ id: newId(), name: nm, role: 'Coleg de tură', auto: true });
+  // new colleagues are added only the first time (empty list); later the names are matched to the colleagues I have
+  if (!S.team.length) for (const nm of new Set(Object.values(crew).flat())) S.team.push({ id: newId(), name: nm, role: 'Coleg de tură', auto: true });
   // colleagues' schedules (for finding shift swaps without forțare)
   if (R.candidates.length > 1) {
     S.roster ||= {};
     R.candidates.forEach((cand, i) => {
       if (i === I.me || !isPerson(cand.label)) return;
-      const nm = prettyName(cand.label); const row = (S.roster[nm] ||= {});
+      const nm = canonical(prettyName(cand.label)); const row = (S.roster[nm] ||= {});
       for (const e of resolveEntries(cand)) { let id = idOfResolved(I, e.r); if (id && id.startsWith('new:')) id = created[id.slice(4)] || null; if (id) row[e.key] = id; else delete row[e.key]; }
     });
   }

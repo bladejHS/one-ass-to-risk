@@ -1,3 +1,4 @@
+import { canonical } from '../people.js';
 // Acasă, Calendar, Detalii / Adăugare tură, Pontaj, Salariu, Rapoarte.
 import { S, save, typeById, durationH, audit, newId } from '../store.js';
 import { MONTHS, DOW, DOW_SHORT, DOW_MON, key, keyOf, parseKey, daysIn, addDays, monIndex, todayKey, shiftMonth, longDate } from '../dates.js';
@@ -163,7 +164,7 @@ function crewHTML(k) {
   const groups = new Map();
   const push = (id, name, me) => { const t = typeById(id); if (!t || !t.work) return; if (!groups.has(t.id)) groups.set(t.id, []); groups.get(t.id).push({ name, me }); };
   if (S.shifts[k]) push(S.shifts[k], fullName() || 'Tu', true);
-  for (const [nm, days] of Object.entries(S.roster)) if (days[k]) push(days[k], nm, false);
+  for (const [nm, days] of Object.entries(S.roster)) if (days[k]) push(days[k], canonical(nm), false);
   const order = S.types.map(t => t.id);
   const rows = [...groups.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([id, ps]) => { const t = typeById(id);
     ps.sort((a, b) => (b.me - a.me) || a.name.localeCompare(b.name, 'ro'));
