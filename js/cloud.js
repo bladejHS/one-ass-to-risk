@@ -92,7 +92,7 @@ export async function team() {
   const c = await client(); const prof = await myProfile(); if (!prof?.team_id) return { prof, members: [] };
   const [{ data: ps }, { data: rs }] = await Promise.all([c.from('profiles').select('*').eq('team_id', prof.team_id), c.from('rosters').select('*').eq('team_id', prof.team_id)]);
   const roster = Object.fromEntries((rs || []).map(r => [r.user_id, r.shifts || {}]));
-  const faces = {}; for (const p of ps || []) if (p.avatar_url && p.roster_name) faces[p.roster_name] = p.avatar_url; S.teamFaces = faces; save();
+  const faces = {}; for (const p of ps || []) if (p.avatar_url) { if (p.roster_name) faces[p.roster_name] = p.avatar_url; if (p.display_name) faces[p.display_name] = p.avatar_url; } S.teamFaces = faces; save();
   return { prof, members: (ps || []).map(p => ({ ...p, shifts: roster[p.id] || {}, me: p.id === me.id })).sort((a, b) => (b.me - a.me) || a.display_name.localeCompare(b.display_name, 'ro')) };
 }
 
@@ -268,4 +268,6 @@ export function subscribeTeam(teamId) {
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'alarms', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'alarm-update', row: p.new }))
     .subscribe();
 }
-export async function startTeam() { const prof = await myProfile(); if (prof?.team_id) { subscribeTeam(prof.team_id); await pullTeamRoster().catch(() => {}); resumeLocation(); } return prof; }
+export async function startTeam() { const prof = await myProfile(); if (prof?.team_id) { subscribeTeam(prof.team_id); await pullTeamRoster().catch(() => {}); resumeLocation(); team().catch(() => {}); } return prof; }
+/** The button "Actualizează planificarea": fetch the team planning again, whatever the last sync was. */
+export async function refreshPlanning() { await client(); if (!me) return { team: false }; const prof = await myProfile(); if (!prof?.team_id) return { team: false }; S.cloudRosterAt = null; const changed = await pullTeamRoster(); await team().catch(() => {}); await syncUp().catch(() => {}); return { team: true, changed }; }

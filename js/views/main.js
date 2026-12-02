@@ -118,6 +118,7 @@ function calMonth(y, m) {
   return `${monthNav(y, m, 'calmonth')}
     ${away ? `<button class="cal-today" data-act="caltoday">${ic('today')} Înapoi la azi</button>` : ''}
     ${calHero(y, m, p)}
+    <button class="cal-refresh" data-act="cal-refresh">${ic('loop')} Actualizează planificarea</button>
     <div class="cal" id="cal"><div class="dow">${DOW_MON.map((d, i) => `<span class="${!away && monIndex(new Date()) === i ? 'on' : ''}">${d}</span>`).join('')}</div><div class="grid">${cells.join('')}</div></div>
     <p class="cal-hint">Atinge o zi ca să vezi cine e pe schimburi · atinge-o din nou ca s-o deschizi · glisează pentru altă lună</p>
     ${sel ? daySummary(sel) : ''}
@@ -168,10 +169,14 @@ function crewHTML(k) {
     g.push({ name, me }); };
   const myName = fullName() || 'Tu';
   if (S.shifts[k]) push(S.shifts[k], myName, true);
-  for (const [nm, days] of Object.entries(S.roster)) if (days[k]) { const c = canonical(nm); if (S.shifts[k] && samePeople(c, myName)) continue; push(days[k], c, false); }
+  // only my colleagues (Echipă list + the online team), when I have a list
+  const mates = [...(S.team || []).map(t => t.name), ...Object.keys(S.teamFaces || {})];
+  const isMate = n => !mates.length || mates.some(m => samePeopleLoose(m, n));
+  for (const [nm, days] of Object.entries(S.roster)) if (days[k]) { const c = canonical(nm); if (S.shifts[k] && samePeople(c, myName)) continue; if (!isMate(c) && !isMate(nm)) continue; push(days[k], c, false); }
   const order = S.types.map(t => t.id); const now = Date.now();
   const faces = S.teamFaces || {};
-  const face = p => { const url = faces[p.me ? (S.cloudName || '') : p.name] || (p.me ? S.profile.foto : '');
+  const faceUrl = n => faces[n] || Object.entries(faces).find(([fn]) => samePeopleLoose(fn, n))?.[1] || '';
+  const face = p => { const url = p.me ? (S.profile.foto || faces[S.cloudName || ''] || '') : faceUrl(p.name);
     const ini = p.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
     return url ? `<img src="${esc(url)}" alt="">` : `<i>${esc(ini)}</i>`; };
   const rows = [...groups.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([id, ps], gi) => { const t = typeById(id);
@@ -215,6 +220,14 @@ function calDay() {
     ${shiftCard(k)}${crewHTML(k)}<section class="card"><div class="card-head"><h2>Task-uri</h2></div>${tasksHTML(k)}</section>`;
 }
 
+actions['cal-refresh'] = el => {
+  el.classList.add('spin-on');
+  import('../cloud.js').then(c => c.refreshPlanning()).then(r => {
+    el.classList.remove('spin-on');
+    if (!r.team) { confirmSheet('Actualizează planificarea', 'Nu ești într-o echipă, deci planificarea vine doar din ce încarci tu. Vrei să încarci una nouă (poză, Excel sau text)?', 'Încarcă', () => nav.go('import'), false); return; }
+    toast(r.changed ? 'Planificarea e actualizată de la echipă' : 'Ai deja cea mai nouă planificare a echipei', 'ok'); nav.refresh(0, true);
+  }).catch(e => { el.classList.remove('spin-on'); toast(e.message || 'Nu am putut actualiza', 'err'); });
+};
 actions.caltoday = () => { ui.cal = curYM(); ui.sel = todayKey(); nav.refresh(0); };
 actions.calgo = el => nav.go(`tura/${el.dataset.k}`);
 actions.calview = el => { ui.calView = el.dataset.v; nav.refresh(0); };
