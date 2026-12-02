@@ -14,7 +14,11 @@ const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) =>
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
 /** Near spelling: every word of the shorter name has a partner word at most 1 letter off (2 for long words). */
 export const nearPerson = (a, b) => { const A = a.split(' '), B = b.split(' '); const [x, y] = A.length <= B.length ? [A, B] : [B, A];
-  return x.some(w => w.length >= 4) && x.every(w => y.some(v => v === w || (w.length >= 4 && v.length >= 4 && lev(w, v) <= (Math.max(w.length, v.length) >= 8 ? 2 : 1)))); };
+  const close = (w, v) => v === w || (w.length >= 4 && v.length >= 4 && lev(w, v) <= (Math.max(w.length, v.length) >= 8 ? 2 : 1))
+    // a short form of the first name: Gabi ~ Gabriel, Cos ~ Cosmin
+    || (Math.min(w.length, v.length) >= 3 && (v.startsWith(w) || w.startsWith(v)));
+  // the family name must match closely; first names may be short forms
+  return x.some(w => w.length >= 4) && x.every(w => y.some(v => close(w, v))); };
 
 /** The colleague I already have for a name read from a planning, or null. */
 export function knownAs(raw) {
@@ -45,4 +49,17 @@ export function samePeople(a, b) {
   if (samePerson(x, y) || nearPerson(x, y)) return true;
   const unglue = k => k.split(' ').map(w => w.replace(/^(ag|agt|insp|sinsp|asp|pr)(?=[a-z]{4,})/, '')).sort().join(' ');
   const ux = unglue(x), uy = unglue(y); return samePerson(ux, uy) || nearPerson(ux, uy);
+}
+
+/** Looser, for one shift on one day (two different people with the same family name on the same shift is rare):
+ *  the family name matches and the first names start the same (Gabi ~ Gabriel). */
+export function samePeopleLoose(a, b) {
+  if (samePeople(a, b)) return true;
+  const unglue = n => personKey(n).split(' ').map(w => w.replace(/^(ag|agt|insp|sinsp|asp|pr)(?=[a-z]{4,})/, '')).filter(Boolean);
+  const A = unglue(a), B = unglue(b); if (!A.length || !B.length) return false;
+  const near = (w, v) => w === v || (w.length >= 4 && v.length >= 4 && lev(w, v) <= (Math.max(w.length, v.length) >= 8 ? 2 : 1));
+  const fam = A.find(w => w.length >= 4 && B.some(v => near(w, v))); if (!fam) return false;
+  const restA = A.filter(w => w !== fam), restB = B.filter(v => !near(fam, v));
+  if (!restA.length || !restB.length) return true;
+  return restA.some(w => restB.some(v => w.slice(0, 3) === v.slice(0, 3)));
 }

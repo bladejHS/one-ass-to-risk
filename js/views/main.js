@@ -1,4 +1,4 @@
-import { canonical, samePeople } from '../people.js';
+import { canonical, samePeople, samePeopleLoose } from '../people.js';
 // Acasă, Calendar, Detalii / Adăugare tură, Pontaj, Salariu, Rapoarte.
 import { S, save, typeById, durationH, audit, newId } from '../store.js';
 import { MONTHS, DOW, DOW_SHORT, DOW_MON, key, keyOf, parseKey, daysIn, addDays, monIndex, todayKey, shiftMonth, longDate } from '../dates.js';
@@ -164,7 +164,7 @@ function crewHTML(k) {
   const groups = new Map();
   // one person once per day: names read twice from a planning (same person, different spelling) are merged
   const push = (id, name, me) => { const t = typeById(id); if (!t || !t.work) return; if (!groups.has(t.id)) groups.set(t.id, []); const g = groups.get(t.id);
-    const dup = g.find(p => samePeople(p.name, name)); if (dup) { if (me) { dup.me = true; dup.name = name; } else if (name.length < dup.name.length && !dup.me) dup.name = name; return; }
+    const dup = g.find(p => samePeopleLoose(p.name, name)); if (dup) { if (me) { dup.me = true; dup.name = name; } else if (name.length < dup.name.length && !dup.me) dup.name = name; return; }
     g.push({ name, me }); };
   const myName = fullName() || 'Tu';
   if (S.shifts[k]) push(S.shifts[k], myName, true);
