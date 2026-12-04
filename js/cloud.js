@@ -5,6 +5,7 @@ import { SUPABASE_URL, SUPABASE_ANON } from './cloud-config.js';
 import { S, save, typeById, audit } from './store.js';
 import { addDays, todayKey } from './dates.js';
 import { nameScore } from './parse.js';
+import { canonical } from './people.js';
 
 export const configured = () => !!(SUPABASE_URL && SUPABASE_ANON);
 let sb = null, me = null, chan = null;
@@ -150,7 +151,8 @@ export async function pushTeamRoster(myName) {
   const mine = {}; for (const [k, id] of Object.entries(S.shifts)) { mine[k] = codeOf(id); days.add(k.slice(0, 7)); }
   const name = (myName || prof.roster_name || prof.display_name || 'Eu').trim();
   people[name] = mine;
-  for (const [nm, row] of Object.entries(S.roster || {})) { people[nm] = {}; for (const [k, id] of Object.entries(row)) people[nm][k] = codeOf(id); }
+  // the colleagues as I have them saved (my corrections applied), the same person once
+  for (const [raw, row] of Object.entries(S.roster || {})) { const nm = canonical(raw); people[nm] ||= {}; for (const [k, id] of Object.entries(row)) if (people[nm][k] == null || nm === raw) people[nm][k] = codeOf(id); }
   const types = S.types.map(t => ({ code: t.code, name: t.name, start: t.start || '', end: t.end || '', color: t.color, work: !!t.work }));
   const { data: cur } = await c.from('team_rosters').select('data').eq('team_id', prof.team_id).maybeSingle();
   // keep months that this upload doesn't cover
@@ -259,7 +261,7 @@ export function subscribeTeam(teamId) {
   chan2 = sb.channel('team-' + teamId)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'alarms', filter: `team_id=eq.${teamId}` }, p => { if (p.new.from_user !== me?.id) emit({ type: 'alarm', row: p.new }); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'alarm_responses', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'alarm-response', row: p.new }))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'team_rosters', filter: `team_id=eq.${teamId}` }, () => pullTeamRoster().catch(() => {}))
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'planning_offers', filter: `team_id=eq.${teamId}` }, p => { if (p.new.from_user !== me?.id) emit({ type: 'offer', row: p.new }); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'locations', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'loc', row: p.new, old: p.old }))
     // everything a colleague changes shows up here at once: name, photo, sleep, own shifts, the team's name
     .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'team', row: p.new }))
@@ -268,6 +270,26 @@ export function subscribeTeam(teamId) {
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'alarms', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'alarm-update', row: p.new }))
     .subscribe();
 }
-export async function startTeam() { const prof = await myProfile(); if (prof?.team_id) { subscribeTeam(prof.team_id); await pullTeamRoster().catch(() => {}); resumeLocation(); team().catch(() => {}); } return prof; }
+export async function startTeam() { const prof = await myProfile(); if (prof?.team_id) { subscribeTeam(prof.team_id); if (!S.cloudRosterAt) await pullTeamRoster().catch(() => {}); resumeLocation(); team().catch(() => {}); pendingOffer().catch(() => {}); } return prof; }
 /** The button "Actualizează planificarea": fetch the team planning again, whatever the last sync was. */
 export async function refreshPlanning() { await client(); if (!me) return { team: false }; const prof = await myProfile(); if (!prof?.team_id) return { team: false }; S.cloudRosterAt = null; const changed = await pullTeamRoster(); await team().catch(() => {}); await syncUp().catch(() => {}); return { team: true, changed }; }
+
+/* ── planning offers (2026-12-04): one colleague sends the planning; the others get a full-screen message ── */
+export async function sendPlanning(month) {
+  const c = await client(); if (!me) throw new Error('Intră întâi în echipă'); const prof = await myProfile(); if (!prof?.team_id) throw new Error('Intră întâi în echipă');
+  await pushTeamRoster(S.cloudName || prof.roster_name || '');
+  const from = [S.profile?.prenume, S.profile?.nume].filter(Boolean).join(' ').trim() || prof.display_name || 'Un coleg';
+  const { data, error } = await c.from('planning_offers').insert({ team_id: prof.team_id, from_user: me.id, from_name: from, month }).select().single();
+  if (error) throw error;
+  S.offersSeen = [...(S.offersSeen || []), data.id]; save();
+  try { await c.functions.invoke('push', { body: { action: 'offer', offer_id: data.id } }); } catch { /* the in-app message still shows */ }
+  return data;
+}
+/** The newest offer I haven't answered yet (shown when the app opens). */
+export async function pendingOffer() {
+  const c = await client(); const prof = await myProfile(); if (!prof?.team_id) return null;
+  const { data } = await c.from('planning_offers').select('*').eq('team_id', prof.team_id).neq('from_user', me.id).order('created_at', { ascending: false }).limit(1);
+  const o = data?.[0]; if (o && !(S.offersSeen || []).includes(o.id)) emit({ type: 'offer', row: o }); return o || null;
+}
+export async function acceptOffer(o) { S.offersSeen = [...(S.offersSeen || []), o.id]; S.cloudRosterAt = null; save(); return pullTeamRoster(); }
+export function declineOffer(o) { S.offersSeen = [...(S.offersSeen || []), o.id]; save(); }

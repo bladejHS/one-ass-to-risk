@@ -50,6 +50,7 @@ export function viewOnline() {
       <p class="muted small">Atinge ${ic('swap')} lângă un coleg ca să-i ceri un schimb. Turele apar așa cum le are fiecare în aplicație.</p></section>
     ${done.length ? `<section class="card"><div class="card-head"><h2>Istoric</h2></div>${done.map(r => { const o = byId[r.from_user === meId ? r.to_user : r.from_user] || { display_name: 'Coleg' }; return `<div class="il-row"><span>${esc(o.display_name)} · ${esc(r.day)}</span><b class="st-${r.status}">${{ accepted: 'Acceptat', declined: 'Refuzat', cancelled: 'Anulat' }[r.status]}</b></div>`; }).join('')}</section>` : ''}
     <div class="btn-row"><button class="btn ghost" data-act="ol-sync">${ic('up')} Trimite turele mele</button><button class="btn ghost" data-act="ol-out">${ic('logout')} Ieși</button></div>
+    <button class="btn ghost wide" data-act="team-new">${ic('plus')} Fac o echipă nouă (o părăsesc pe asta)</button>
     <button class="btn danger-ghost wide" data-act="ol-leave">Părăsește echipa</button>`;
 }
 
@@ -127,6 +128,7 @@ export function bootCloud() {
   if (known()) cloud.client().catch(() => {});
   Promise.resolve().then(() => cloud.onCloud(ev => {
     if (ev.type === 'alarm') import('./patrol.js').then(m => m.showAlarm(ev.row));
+    if (ev.type === 'offer') showOffer(ev.row);
     if (ev.type === 'alarm-response' || ev.type === 'alarm' || ev.type === 'alarm-update' || ev.type === 'team' || ev.type === 'roster') import('./patrol.js').then(m => m.invalidate());
     if (ev.type === 'team' && ui.route === 'cal') nav.refresh(0, true);
     if (ev.type === 'alarm-response' && ev.row?.accept) cloud.activeAlarms().then(list => { if (list.some(a => a.mine && a.id === ev.row.alarm_id)) { toast('Cealaltă echipă este pe drum!', 'ok'); try { navigator.vibrate?.([100, 60, 100]); } catch { /* */ } if (ui.route === 'patrula') nav.refresh(0, true); } });
@@ -139,3 +141,22 @@ export function bootCloud() {
   })).catch(() => {});
 }
 void S; void parseKey;
+
+/* "‹Nume› vrea să îți trimită planificarea pe luna ‹lună›, serviciu ușor!" — over the whole screen */
+const MONTHS_RO = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
+export function showOffer(o) {
+  if (!o || (S.offersSeen || []).includes(o.id) || document.querySelector('.offer-screen')) return;
+  const [y, m] = o.month.split('-').map(Number);
+  const el = document.createElement('div'); el.className = 'offer-screen'; el.setAttribute('role', 'dialog');
+  el.innerHTML = `<div class="of-body"><div class="of-ic">${ic('cal')}</div>
+    <p class="of-msg"><b>${esc(o.from_name || 'Un coleg')}</b> vrea să îți trimită planificarea pe luna <b>${MONTHS_RO[m - 1]}${y !== new Date().getFullYear() ? ` ${y}` : ''}</b>, serviciu ușor!</p>
+    <button class="btn primary wide of-yes" data-of="yes">${ic('check')} Primește planificarea</button>
+    <button class="btn ghost wide of-no" data-of="no">Nu acum</button></div>`;
+  document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('in'));
+  const close = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 350); };
+  el.addEventListener('click', e => { const b = e.target.closest('[data-of]'); if (!b) return;
+    if (b.dataset.of === 'no') { cloud.declineOffer(o); close(); return; }
+    b.disabled = true; b.textContent = 'Se încarcă…';
+    cloud.acceptOffer(o).then(() => { close(); toast('Planificarea e în calendarul tău. Serviciu ușor!', 'ok'); nav.go('cal'); nav.refresh(0, true); }).catch(err => { b.disabled = false; toast(err.message || 'Nu am putut încărca', 'err'); });
+  });
+}

@@ -121,7 +121,7 @@ function calMonth(y, m) {
     ${away ? `<button class="cal-today" data-act="caltoday">${ic('today')} Înapoi la azi</button>` : ''}
     ${calHero(y, m, p)}
     ${(() => { const n = (S.nameReview?.length || 0) + checkCount(); return n ? `<button class="cal-names" data-go="nume">${ic('alert')} Verifică planificarea: ${n} ${n === 1 ? 'lucru' : 'lucruri'} ${ic('right')}</button>` : ''; })()}
-    <button class="cal-refresh" data-act="cal-refresh">${ic('loop')} Actualizează planificarea</button>
+    <div class="cal-acts"><button class="cal-refresh" data-act="cal-refresh">${ic('loop')} Actualizează</button><button class="cal-refresh send" data-act="cal-send" data-m="${key(y, m, 1).slice(0, 7)}">${ic('up')} Trimite echipei</button></div>
     <div class="cal" id="cal"><div class="dow">${DOW_MON.map((d, i) => `<span class="${!away && monIndex(new Date()) === i ? 'on' : ''}">${d}</span>`).join('')}</div><div class="grid">${cells.join('')}</div></div>
     <p class="cal-hint">Atinge o zi ca să vezi cine e pe schimburi · atinge-o din nou ca s-o deschizi · glisează pentru altă lună</p>
     ${sel ? daySummary(sel) : ''}
@@ -224,6 +224,12 @@ function calDay() {
     ${shiftCard(k)}${crewHTML(k)}<section class="card"><div class="card-head"><h2>Task-uri</h2></div>${tasksHTML(k)}</section>`;
 }
 
+actions['cal-send'] = el => {
+  const mk = el.dataset.m; const [yy, mm] = mk.split('-').map(Number);
+  confirmSheet('Trimiți planificarea echipei?', `Colegii din echipă primesc planificarea pe ${MONTHS[mm - 1]} ${yy}, cu numele așa cum le ai tu salvate, și un mesaj pe tot ecranul.`, 'Trimite', () => {
+    import('../cloud.js').then(c => c.sendPlanning(mk)).then(() => toast('Planificarea a plecat la echipă', 'ok')).catch(e => toast(e.message || 'Nu am putut trimite', 'err'));
+  }, false);
+};
 actions['cal-refresh'] = el => {
   el.classList.add('spin-on');
   import('../cloud.js').then(c => c.refreshPlanning()).then(r => {
@@ -248,7 +254,7 @@ actions.calday = el => {
   // the cameos: someone from the left comments a CM day or a forțare
   if (typeById(S.shifts[k])?.id === 'CM' || /^CM$/i.test(typeById(S.shifts[k])?.code || '')) showCameo('cm');
   else if (isForced(k)) showCameo('force');
-  else { const t = typeById(S.shifts[k]); if (t?.work || ['L', 'CO', 'REC', 'CURS'].includes(t?.id)) { const dow = parseKey(k).getDay(); showCameo('me', { who: myName(), line: shiftLine(t.id, { weekend: dow === 0 || dow === 6, holiday: !!holidayName(k) }), tone: t.color }); } }
+  else if (S.settings.cameoFun !== false) { const t = typeById(S.shifts[k]); if (t?.work || ['L', 'CO', 'REC', 'CURS'].includes(t?.id)) { const dow = parseKey(k).getDay(); showCameo('me', { who: myName(), line: shiftLine(t.id, { weekend: dow === 0 || dow === 6, holiday: !!holidayName(k) }), tone: t.color }); } }
   ui.sel = k; $$('.cell.sel').forEach(c => c.classList.remove('sel')); el.classList.add('sel');
   const old = $('.day-sum-wrap'); const html = daySummary(k);
   if (old) old.outerHTML = html; else $('#cal').insertAdjacentHTML('afterend', html);

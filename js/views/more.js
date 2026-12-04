@@ -259,6 +259,7 @@ export function viewSettings() {
       <button class="menu-row" data-act="privacy"><span class="mr-ic">${ic('shield')}</span><span class="mr-t"><b>Confidențialitate (GDPR)</b><small>Ce date păstrez și cum le ștergi</small></span>${ic('right')}</button></section>
     <section class="card"><div class="card-head"><h2>Personaje din calendar</h2></div>
       <label class="switch-row"><span><b>Personaje în calendar</b><small>Când atingi o zi de tură, intri tu din stânga cu o replică despre tură; la concediu medical și la forțări vin colegii.</small></span><input type="checkbox" data-act="set-toggle" data-k="cameos" ${s.cameos !== false ? 'checked' : ''}><i></i></label>
+      <label class="switch-row"><span><b>Mesaje amuzante în calendar</b><small>Când atingi o zi de tură sau liberă, intri tu cu o glumă despre ziua aceea.</small></span><input type="checkbox" data-act="set-toggle" data-k="cameoFun" ${s.cameoFun !== false ? 'checked' : ''}><i></i></label>
       <label class="fld"><span>Cine apare la concediu medical</span><input class="field" data-set="cameoCM" value="${esc(s.cameoCM || '')}" placeholder="ex. Șeful de tură" maxlength="50"></label>
       <label class="fld"><span>Cine apare la forțări</span><input class="field" data-set="cameoForce" value="${esc(s.cameoForce || '')}" placeholder="ex. Cel care face planificarea" maxlength="50"></label>
       <label class="fld"><span>Scena de la Petrom (pensia)</span><input class="field" data-cast="pension" value="${esc(s.cast?.pension || '')}" placeholder="Agent-șef principal" maxlength="50"></label>

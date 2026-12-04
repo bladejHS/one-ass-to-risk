@@ -177,10 +177,17 @@ export function askTeamCode(force = false) {
     <div class="sheet-body"><input class="field code-in" id="tc-in" maxlength="8" autocapitalize="characters" placeholder="ex. 3F9A2C1B">
       <label class="fld"><span>Numele tău, cum apare în planificare</span><input class="field" id="tc-name" maxlength="60" placeholder="ex. Beteringhe" value="${esc([S.profile.nume, S.profile.prenume].filter(Boolean).join(' '))}"></label>
       <button class="btn primary wide" data-act="team-join">${ic('users')} Intră în echipă</button>
+      <button class="btn ghost wide" data-act="team-new">${ic('plus')} Fac eu o echipă nouă</button>
       <button class="btn ghost wide" data-act="team-later">Nu am cod acum</button>
       <p class="muted small">Cu codul vezi planificarea echipei, colegii, cererile de schimb, alarmele și locația patrulei.</p></div>`);
 }
 actions['team-code'] = () => askTeamCode(true);
+actions['team-new'] = () => openSheet(() => `<div class="sheet-head"><div><h3>Echipă nouă</h3><p class="muted small">Primești un cod pe care îl trimiți colegilor.</p></div><button class="icon-btn" data-act="close" aria-label="Închide">${ic('x')}</button></div>
+  <div class="sheet-body"><label class="fld"><span>Numele echipei</span><input class="field" id="tn-in" maxlength="60" placeholder="ex. Secția 3 · Ordine publică"></label>
+  <button class="btn primary wide" data-act="team-create">${ic('check')} Creează echipa</button></div>`);
+actions['team-create'] = el => { const n = $('#tn-in')?.value.trim(); if (!n || n.length < 2) { toast('Scrie numele echipei', 'err'); return; }
+  busy(el, async () => { await cloud.client(); if (!cloud.user()) await cloud.signInPhone(); const p = await cloud.myProfile(); if (p?.team_id) await cloud.leaveTeam(); await cloud.createTeam(n); })
+    .then(() => { closeSheet(); toast('Echipă creată. Trimite codul colegilor din Colegi online.', 'ok'); st.ready = false; nav.go('colegi'); }).catch(e => toast(e.message || String(e), 'err')); };
 actions['team-later'] = () => { try { localStorage.setItem('ws:teamAsked', '1'); } catch { /* */ } closeSheet(); };
 actions['team-join'] = el => {
   const code = $('#tc-in')?.value.trim(); if (!code) { toast('Scrie codul', 'err'); return; }

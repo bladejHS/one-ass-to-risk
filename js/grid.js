@@ -217,6 +217,46 @@ export function buildSheet(gray, w, h, cells, opt = {}) {
   return { buf, W, H, slots };
 }
 
+/** A sheet of cells copied in gray, smoothly enlarged and contrast-stretched (better for small printed digits than
+ *  the binarised sheet). cells: [{r, c, box}] → { buf, W, H, slots } */
+export function graySheet(gray, w, h, cells, opt = {}) {
+  const CH = opt.h || 72, GAP = 40, PAD = 30, SLOT = opt.slot || 130;
+  const rows = [...new Set(cells.map(c => c.r))].sort((a, b) => a - b);
+  const per = Math.max(...rows.map(r => cells.filter(c => c.r === r).length));
+  const W = PAD * 2 + per * SLOT, H = PAD * 2 + rows.length * (CH + GAP);
+  const buf = new Uint8Array(W * H).fill(255); const slots = [];
+  const px = (x, y) => gray[Math.min(h - 1, Math.max(0, Math.round(y))) * w + Math.min(w - 1, Math.max(0, Math.round(x)))];
+  const bil = (sx, sy) => { const ix = Math.min(w - 2, Math.max(0, Math.floor(sx))), iy = Math.min(h - 2, Math.max(0, Math.floor(sy))); const fx = Math.min(1, Math.max(0, sx - ix)), fy = Math.min(1, Math.max(0, sy - iy));
+    return gray[iy * w + ix] * (1 - fx) * (1 - fy) + gray[iy * w + ix + 1] * fx * (1 - fy) + gray[(iy + 1) * w + ix] * (1 - fx) * fy + gray[(iy + 1) * w + ix + 1] * fx * fy; };
+  rows.forEach((r, ri) => {
+    let x = PAD; const top = PAD + ri * (CH + GAP);
+    for (const cell of cells.filter(c => c.r === r)) {
+      const b = cell.box, bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+      // search area: the cell, a bit taller (printed digits sit low), borders left out
+      const ax0 = b.x0 + bw * .1, ax1 = b.x1 - bw * .1, ay0 = b.y0 + bh * .1, ay1 = b.y1 + bh * .1;
+      const vals = []; for (let y = ay0; y < ay1; y++) for (let xx = ax0; xx < ax1; xx++) vals.push(px(xx, y));
+      const thr = otsu(Uint8Array.from(vals));
+      // ink box (dark pixels clearly under the threshold)
+      let ix0 = 1e9, ix1 = -1, iy0 = 1e9, iy1 = -1;
+      // rows that are almost all dark are table lines, not the digit
+      const lineRow = y => { let n = 0, t = 0; for (let xx = ax0; xx < ax1; xx++) { t++; if (px(xx, y) < thr - 12) n++; } return n > t * .45; };
+      const skip = new Set(); for (let y = Math.floor(ay0); y < ay1; y++) if (lineRow(y)) { skip.add(y); skip.add(y - 1); skip.add(y + 1); skip.add(y + 2); skip.add(y - 2); }
+      for (let y = Math.floor(ay0); y < ay1; y++) { if (skip.has(y)) continue; for (let xx = ax0; xx < ax1; xx++) if (px(xx, y) < thr - 12) { if (xx < ix0) ix0 = xx; if (xx > ix1) ix1 = xx; if (y < iy0) iy0 = y; if (y > iy1) iy1 = y; } }
+      if (ix1 > 0) {
+        const ih = iy1 - iy0 + 1, iw = ix1 - ix0 + 1; const sc = (CH * .62) / ih; const dw = Math.min(SLOT - 10, Math.round(iw * sc)), dh = Math.round(ih * sc);
+        const ox = x + Math.round((SLOT - dw) / 2), oy = top + Math.round((CH - dh) / 2);
+        for (let y = 0; y < dh; y++) for (let xx = 0; xx < dw; xx++) {
+          const sy = iy0 + y / sc; if (skip.has(Math.round(sy))) continue; const v = bil(ix0 + xx / sc, sy);
+          buf[(oy + y) * W + ox + xx] = v >= thr ? 255 : Math.max(0, Math.round(255 * Math.pow(Math.max(0, v - 0) / thr, 2.2)));
+        }
+      }
+      slots.push({ r, c: cell.c, kind: 'day', x0: x, x1: x + SLOT, y0: top, y1: top + CH });
+      x += SLOT;
+    }
+  });
+  return { buf, W, H, slots };
+}
+
 /** Find which column is the names column and which are the day columns. */
 export function layout(boxes) {
   if (!boxes.length) return null;
@@ -290,7 +330,8 @@ export function decideCells(slots, passes) {
     let n = 0; for (const v of vec) n += v * v; n = Math.sqrt(n) || 1; for (let k = 0; k < 256; k++) vec[k] /= n;
     T.push({ code, f: { vec, aspect: Math.exp(asp / fs.length) } });
   }
-  return slots.map((s, i) => {
+  const alts = [];
+  const labels = slots.map((s, i) => {
     if (s.kind !== 'day' || !s.feat) return '';
     const votes = new Map();
     const add = (t, wgt) => { if (t && t !== '?') votes.set(t, (votes.get(t) || 0) + wgt); };
@@ -299,10 +340,44 @@ export function decideCells(slots, passes) {
       const ranked = T.map(t => ({ code: t.code, d: featDist(s.feat, t.f) })).sort((a, b) => a.d - b.d);
       const margin = (ranked[1] ? ranked[1].d : 1) - ranked[0].d;
       add(ranked[0].code, 0.45 + Math.min(0.5, margin * 4));
-    }
+      // the other shapes this cell resembles, kept as second choices for the totals check
+      const alt = new Map(votes);
+      for (const r of ranked.slice(1, 5)) { const w = 0.5 - (r.d - ranked[0].d) * 3; if (w > 0) alt.set(r.code, (alt.get(r.code) || 0) + w); }
+      alts[i] = [...alt.entries()].sort((a, b) => b[1] - a[1]);
+    } else alts[i] = [...votes.entries()].sort((a, b) => b[1] - a[1]);
     let best = '?', bv = 0; for (const [t, v] of votes) if (v > bv) { bv = v; best = t; }
     return best;
   });
+  labels.alts = alts;
+  return labels;
+}
+
+/**
+ * The totals at the bottom of a planning ("SCHIMB 1/2/3", "LIBER": how many people per day) check the reading.
+ * Where a day's counts don't match, the cheapest change of 1–2 cells to one of their second choices that makes every
+ * count match is applied. Returns the days that still don't match.
+ */
+export function repairByTotals(per, altsPer, people, totals, nDays) {
+  const codes = Object.keys(totals); const bad = [], fixed = [];
+  for (let d = 0; d < nDays; d++) {
+    // check the codes whose total was read that day (a total that couldn't be read is left out, not guessed)
+    const want = {}; for (const c of codes) { const v = totals[c][d]; if (v != null && !Number.isNaN(v)) want[c] = v; }
+    const known = Object.keys(want); if (known.length < 2) continue;
+    const count = col => { const o = {}; for (const c of codes) o[c] = 0; for (const r of people) { const v = col(r); if (v in o) o[v]++; } return o; };
+    const ok = o => known.every(c => o[c] === want[c]);
+    if (ok(count(r => per[r][d]))) continue;
+    // candidate changes: every cell's second choices, cheaper when the first choice was weak
+    const cand = [];
+    for (const r of people) { const a = altsPer[r]?.[d] || []; const top = a[0]?.[1] || 1; for (const [code, v] of a) if (code !== per[r][d]) cand.push({ r, code, cost: (top - v) / top }); }
+    cand.sort((x, y) => x.cost - y.cost);
+    let best = null;
+    for (const c1 of cand) { if (ok(count(r => (r === c1.r ? c1.code : per[r][d])))) { if (!best || c1.cost < best.cost) best = { cost: c1.cost, ch: [c1] }; } }
+    if (!best) { const top = cand.slice(0, 40); for (let i = 0; i < top.length; i++) for (let j = i + 1; j < top.length; j++) { const a = top[i], b = top[j]; if (a.r === b.r) continue; const cost = a.cost + b.cost; if (best && cost >= best.cost) continue;
+      if (ok(count(r => (r === a.r ? a.code : r === b.r ? b.code : per[r][d])))) best = { cost, ch: [a, b] }; } }
+    if (best && best.ch.every(c => c.cost <= .55)) { for (const c of best.ch) { fixed.push({ r: c.r, d, from: per[c.r][d], to: c.code }); per[c.r][d] = c.code; } }
+    else bad.push(d);
+  }
+  return { bad, fixed };
 }
 
 /* ───────────── whole pipeline ───────────── */
@@ -381,8 +456,59 @@ export async function readTable(gray, w, h, ocr, onProgress = () => {}) {
     passes.push(slotTexts(sh, await ocr(sh.buf, sh.W, sh.H, { psm: '6', whitelist: DAY_WHITELIST }), false));
   }
   const labs = decideCells(sheet.slots, passes);
-  const per = boxes.map(() => []);
-  sheet.slots.forEach((s, i) => { per[s.r].push(labs[i]); });
+  const per = boxes.map(() => []); const altsPer = boxes.map(() => []);
+  sheet.slots.forEach((s, i) => { per[s.r].push(labs[i]); altsPer[s.r].push(labs.alts[i] || []); });
+  // CO and COS look alike in a photo; COS comes in runs: a CO stuck to a COS run on one side and not to a CO on the
+  // other belongs to the run
+  for (const row of per) for (let d = 0; d < row.length; d++) if (row[d] === 'CO') {
+    const p = row[d - 1], n = row[d + 1];
+    if ((p === 'COS' && n !== 'CO') || (n === 'COS' && p !== 'CO')) row[d] = 'COS';
+  }
+  // the totals rows (SCHIMB 1, SCHIMB 2, SCHIMB 3, LIBER): read again as numbers, then used to check every day
+  const nameOf = r => (names.get(r)?.t || '').replace(/\s+/g, ' ').trim();
+  const tRows = boxes.map((_, r) => r).filter(r => /SCH[IL1]MB|LIBER/i.test(nameOf(r)));
+  const totals = {}; let checks = null;
+  if (tRows.length) {
+    onProgress(0.9, 'Verific cu totalurile din tabel');
+    const cells = dayCells.filter(c => tRows.includes(c.r));
+    // three readings of every total (smooth gray sheet + two binarised sheets), one digit per cell, majority wins
+    const bestDigit = (sheet, res) => { const out = new Map(); const syms = res.symbols.map(x => ({ t: x.text, conf: x.confidence ?? 0, cx: (x.bbox.x0 + x.bbox.x1) / 2, cy: (x.bbox.y0 + x.bbox.y1) / 2 }));
+      sheet.slots.forEach((sl, i) => { const in_ = syms.filter(x => x.cy >= sl.y0 - 12 && x.cy <= sl.y1 + 12 && x.cx >= sl.x0 && x.cx < sl.x1 && /\d/.test(x.t)); if (!in_.length) return;
+        const mid = (sl.x0 + sl.x1) / 2; const b = in_.sort((a, c) => (c.conf - Math.abs(c.cx - mid) * .3) - (a.conf - Math.abs(a.cx - mid) * .3))[0]; out.set(i, { t: b.t, conf: b.conf }); });
+      return out; };
+    const tsh = graySheet(img.g, img.w, img.h, cells);
+    if (typeof window !== 'undefined' && window.__tcfg) window.__tsheet = { W: tsh.W, H: tsh.H, buf: Array.from(tsh.buf) };
+    const readsT = [bestDigit(tsh, await ocr(tsh.buf, tsh.W, tsh.H, { psm: '6', whitelist: '0123456789' }))];
+    { const g2 = graySheet(img.g, img.w, img.h, cells, { h: 110, slot: 170 }); readsT.push(bestDigit(g2, await ocr(g2.buf, g2.W, g2.H, { psm: '6', whitelist: '0123456789' }))); }
+    // both sizes agree, or one of them is very sure; otherwise the day is not checked (better unchecked than wrong)
+    const read = tsh.slots.map((sl, i) => { const a1 = readsT[0].get(i), a2 = readsT[1].get(i);
+      if (a1 && a2 && a1.t === a2.t) return a1.t; const sure = [a1, a2].filter(x => x && x.conf >= 90).sort((x, y) => y.conf - x.conf)[0]; return sure ? sure.t : null; });
+    // a totals row uses only a few digits (shift counts are 2 or 4 here): a reading outside the row's own digits is
+    // replaced by the closest shape among them, learned from the sure cells of the same row
+    tsh.slots.forEach(sl => { const cw = sl.x1 - sl.x0, ch = sl.y1 - sl.y0, px = new Uint8Array(cw * ch);
+      for (let y = 0; y < ch; y++) for (let xx = 0; xx < cw; xx++) px[y * cw + xx] = tsh.buf[(sl.y0 + y) * tsh.W + sl.x0 + xx] < 150 ? 0 : 255;
+      sl.feat = inkFeature({ px, cw, ch }); });
+    for (const r of tRows.filter(r => /SCH/i.test(nameOf(r)))) {   // LIBER uses many digits: left as read
+      const idx = tsh.slots.map((sl, i) => i).filter(i => tsh.slots[i].r === r);
+      const sure = idx.filter(i => { const a1 = readsT[0].get(i), a2 = readsT[1].get(i); return a1 && a2 && a1.t === a2.t; });
+      const tpl = new Map(); for (const i of sure) if (tsh.slots[i].feat) (tpl.get(read[i]) || tpl.set(read[i], []).get(read[i])).push(tsh.slots[i].feat);
+      const vocab = [...tpl.entries()].filter(([, fs]) => fs.length >= 3);
+      if (!vocab.length) continue;
+      for (const i of idx) {
+        if (!tsh.slots[i].feat) continue;
+        if (read[i] != null && vocab.some(([t]) => t === read[i])) continue;   // a digit the row uses often: keep
+        const ranked = vocab.map(([t, fs]) => ({ t, d: fs.reduce((m, f) => Math.min(m, featDist(tsh.slots[i].feat, f)), 9) })).sort((x, y) => x.d - y.d);
+        read[i] = ranked[0].d < 0.35 && (!ranked[1] || ranked[1].d - ranked[0].d > 0.03) ? ranked[0].t : null;  // unsure → that day isn't checked
+      }
+    }
+    const vals = new Map(); tsh.slots.forEach((sl, i) => { (vals.get(sl.r) || vals.set(sl.r, []).get(sl.r)).push(parseInt(read[i] ?? '', 10)); });
+    let k = 0;
+    for (const r of tRows) { if (/LIBER/i.test(nameOf(r))) totals.L = vals.get(r); else if (k < 3) totals[String(++k)] = vals.get(r); }
+    const firstT = Math.min(...tRows);
+    const people = boxes.map((_, r) => r).filter(r => r < firstT && /[A-ZĂÂÎȘȚ]{3,}\s+[A-ZĂÂÎȘȚ]{2,}/i.test(nameOf(r)) && !/numele|prenume/i.test(nameOf(r)));
+    const nDays = Math.min(L.dayCols.length, ...Object.values(totals).map(v => v.length));
+    checks = { ...repairByTotals(per, altsPer, people, totals, Math.min(nDays, 31)), totals };
+  }
   const rows = [['', ...L.dayCols.map((_, k) => String(k + 1))]];
   const rowOf = [];
   boxes.forEach((_, r) => {
@@ -390,5 +516,5 @@ export async function readTable(gray, w, h, ocr, onProgress = () => {}) {
     rows.push([raw, ...per[r]]); rowOf.push(r);
   });
   onProgress(1, 'Gata');
-  return { rows, geo: { g: img.g, w: img.w, h: img.h, boxes, dayCols: L.dayCols, nameCol: L.nameCol } };
+  return { rows, checks, geo: { g: img.g, w: img.w, h: img.h, boxes, dayCols: L.dayCols, nameCol: L.nameCol } };
 }
