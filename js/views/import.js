@@ -385,6 +385,10 @@ async function handlePhoto(file) {
     });
     I.busy = null;
     I.src = { rows: res.rows }; I.geo = res.geo; I.checks = res.checks || null;
+    // a table with fewer days than the chosen month (30 in December) is another month: the nearest one that has
+    // exactly that many days (a November planning read in December → November)
+    const nd = res.geo?.dayCols?.length || 0;
+    if (nd >= 28 && nd < daysIn(I.y, I.m)) for (const step of [-1, 1, -2, 2]) { const d = new Date(I.y, I.m + step, 1); if (daysIn(d.getFullYear(), d.getMonth()) === nd) { I.y = d.getFullYear(); I.m = d.getMonth(); break; } }
     afterLoad('');
   } catch (err) {
     I.busy = null; nav.refresh(0, true);
