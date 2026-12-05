@@ -204,6 +204,22 @@ function calMonth(y, m) {
     </section>
     <p class="cal-hint">Atinge o zi ca să vezi turele · atinge-o din nou ca s-o deschizi · glisează pentru altă lună</p>`;
 }
+/** 2026-12-05 ("adaugă în calendar, în ziua respectivă, cu cine sunt de muncă"): the colleagues on my shift that day,
+ *  from the planning (same shift) and the patrol partners I wrote down. */
+function matesOn(k) {
+  const mine = S.shifts[k]; const t = typeById(mine); if (!t || !t.work) return null;
+  const me = fullName() || ''; const out = [];
+  const add = n => { if (!n || (me && samePeople(n, me)) || (S.cloudName && samePeople(n, S.cloudName)) || out.some(o => samePeopleLoose(o, n))) return; out.push(n); };
+  for (const [nm, days] of Object.entries(merged().roster)) if (days[k] === mine) add(nm);
+  for (const n of dayInfo(k).partners || []) add(n);
+  const faces = S.teamFaces || {};
+  return out.sort((a, b) => a.localeCompare(b, 'ro')).map(n => ({ n, url: faces[n] || Object.entries(faces).find(([fn]) => samePeopleLoose(fn, n))?.[1] || '' }));
+}
+function matesHTML(k) {
+  const ms = matesOn(k); if (!ms) return '';
+  if (!ms.length) return `<div class="cx-mates"><small>${ic('users')} Cu cine ești de muncă</small><p class="muted small">${Object.keys(S.roster || {}).length ? 'Nimeni din planificare nu e pe aceeași tură cu tine.' : 'Încarcă planificarea ca să-ți văd colegii de tură.'}</p></div>`;
+  return `<div class="cx-mates"><small>${ic('users')} Cu cine ești de muncă · ${ms.length}</small><div class="cx-mt">${ms.map((m, i) => `<span style="--j:${i}">${m.url ? `<img src="${esc(m.url)}" alt="">` : `<i>${esc(m.n.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase())}</i>`}<b>${esc(m.n)}</b></span>`).join('')}</div></div>`;
+}
 function dayBlock(k) {
   const d = parseKey(k); const s = shiftOf(k); const c = catOf(k); const loc = placeOf();
   let card = '';
@@ -216,11 +232,15 @@ function dayBlock(k) {
       <span class="cx-pill ${pill[0]}">${pill[1]}</span></button>`;
   } else card = `<div class="cx-shift none"><span class="cx-si">${ic('cal')}</span><div><b>Nicio tură</b><small>Ziua nu e în planificare</small></div></div>`;
   const inc = S.swapIn || 0;
-  return `<h2 class="cx-h">Turele din ${d.getDate()} ${MONTHS[d.getMonth()]}</h2>${card}
+  const msgOn = S.settings.cameoFun !== false && S.settings.cameos !== false;
+  return `<div class="cx-hrow"><h2 class="cx-h">Turele din ${d.getDate()} ${MONTHS[d.getMonth()]}</h2>
+      <label class="switch-row cx-msg" title="Mesajele care apar când atingi o dată"><span><b>Mesaje</b></span><input type="checkbox" data-act="cx-msgs" ${msgOn ? 'checked' : ''}><i></i></label></div>${card}${matesHTML(k)}
     <button class="cx-add" data-act="add-shift">${ic('plus')} ${s ? 'Modifică sau adaugă tură' : 'Adaugă tură'}</button>
     <button class="cx-swaps" data-go="schimb"><span class="cx-sw-ic">${ic('users')}</span><div><b>Schimburi de ture</b><small>${inc ? `Ai ${inc} ${inc === 1 ? 'cerere' : 'cereri'} în așteptare` : 'Cere sau primește un schimb de tură'}</small></div>${ic('right')}</button>
     ${crewHTML(k)}`;
 }
+// the messages that pop up when a date is touched (the jokes and the colleagues' lines), on/off right here
+actions['cx-msgs'] = el => { S.settings.cameoFun = el.checked; S.settings.cameos = el.checked; save(); toast(el.checked ? 'Mesajele la atingerea datei sunt pornite' : 'Mesajele la atingerea datei sunt oprite'); };
 actions['cal-filter'] = () => openSheet(() => `<div class="sheet-head"><div><h3>Afișare calendar</h3></div><button class="icon-btn" data-act="close" aria-label="Închide">${ic('x')}</button></div>
   <div class="cx-fl">${[['month', 'Lună', 'cal'], ['week', 'Săptămână', 'list'], ['day', 'Zi', 'today']].map(([v, l, i]) => `<button class="cx-fo ${(ui.calView || 'month') === v ? 'on' : ''}" data-act="cx-view" data-v="${v}">${ic(i)} ${l}</button>`).join('')}
   <button class="cx-fo ${ui.paint != null ? 'on' : ''}" data-act="cx-paint">${ic('brush')} Editare rapidă</button></div>`);
