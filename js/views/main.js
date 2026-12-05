@@ -7,7 +7,7 @@ import { monthNorm, dayInfo, shiftOf, spanOf, dayHours, isForced, restBefore, po
 import { calc, lei, STATUS } from '../salary.js';
 import { bars, donut, legend, line, ring } from '../charts.js';
 import { $, $$, esc, fmtH, toast, haptic, actions, ui, nav, openSheet, closeSheet, repaint, confirmSheet, busy, download, loadScript } from '../core.js';
-import { ic } from '../icons.js';
+import { ic, mark } from '../icons.js';
 import { meritsSection } from './merits.js';
 import { showCameo, shiftLine, myName } from './cameo.js';
 import { fullName, setDay, setShift, isSwapped, timeLabel, status, dur, relDay, dShort, firstName, avatar, chip, pageHead, monthNav, empty, tasksHTML, noteCard, addNote, delNote, unread } from './shared.js';
@@ -62,18 +62,11 @@ export function viewHome() {
   const strip = Array.from({ length: 10 }, (_, i) => { const k = addDays(tk, i); const d = parseKey(k); const t = typeById(S.shifts[k]);
     return `<button class="day-pill ${i === 0 ? 'is-today' : ''}" data-go="tura/${k}" style="--c:${t ? t.color : 'transparent'};--i:${i}"><span>${i === 0 ? 'Azi' : DOW_SHORT[d.getDay()]}</span><b>${d.getDate()}</b><em>${t ? esc(t.code) : '·'}</em>${isForced(k) ? '<i class="pf">F</i>' : ''}</button>`; }).join('');
   const n = unread();
-  return `<section class="home-hero">
-      <div class="hh-bg"></div>
-      <div class="hh-top">
-        <button class="hh-user" data-go="profil">${avatar(46)}<div><h1>${hello}</h1><p>${esc(role)}</p></div></button>
-        <button class="icon-btn glass bell" data-go="notificari" aria-label="Notificări">${ic('bell')}${n ? `<span class="badge">${n}</span>` : ''}</button>
-      </div>
-      <p class="hh-date">${esc(longDate(tk))}</p>
-    </section>
-    <div class="home-body">
-      ${next}
+  void hello; void role; void stats;
+  return `${homeTop(n)}
+    <div class="home-body hx-body">
+      ${any ? homeNow(tk, st, p, y, m) : next}
       ${st.on ? `<button class="ot-btn" data-act="ot-quick" data-k="${st.key}">${ic('clock')}<span>Am stat peste program</span>${dayInfo(st.key).extra ? `<b>+${fmtH(dayInfo(st.key).extra)} h</b>` : ''}</button>` : ''}
-      ${stats}
       <section class="card"><div class="card-head"><h2>Meniu rapid</h2></div>
         <div class="quick">${quick.map(([r, i, l], idx) => `<button class="q-item" data-go="${r}" style="--i:${idx}"><span class="q-ic">${ic(i)}</span><span>${l}</span></button>`).join('')}</div></section>
       ${any ? `<section class="card"><div class="card-head"><h2>Următoarele zile</h2><button class="link" data-go="cal">Calendar ${ic('right')}</button></div><div class="strip">${strip}</div></section>
@@ -87,48 +80,152 @@ export function viewHome() {
     </div>`;
 }
 
+/* 2026-12-05, the user sent a design to implement ("Vreau să implementezi design-ul ăsta"): brand row with the
+ * shield, a night banner with a patrol car, "Tură actuală", four tiles, the next shift and the swap button. The
+ * state coat of arms and the "POLIȚIA" lettering from the picture are left out (official insignia): the app's own
+ * shield and a car without inscriptions stand in. */
+const isNightT = t => !!(t && t.work && t.start && (+t.start.slice(0, 2) >= 18 || +t.start.slice(0, 2) < 5));
+const dmy = k => { const d = parseKey(k); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`; };
+const placeOf = () => S.profile.subunitate || S.profile.structura || S.profile.inspectorat || '';
+function carSVG() {
+  return `<svg class="hx-car" viewBox="0 0 300 140" aria-hidden="true"><defs>
+    <linearGradient id="hxb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7FAFF"/><stop offset=".6" stop-color="#D6DEEB"/><stop offset="1" stop-color="#8E9BB3"/></linearGradient>
+    <linearGradient id="hxw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2B3F63"/><stop offset="1" stop-color="#0A1328"/></linearGradient>
+    <linearGradient id="hxl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFF6C9" stop-opacity=".55"/><stop offset="1" stop-color="#FFF6C9" stop-opacity="0"/></linearGradient>
+    <radialGradient id="hxg"><stop offset="0" stop-color="#4D8DFF" stop-opacity=".9"/><stop offset="1" stop-color="#4D8DFF" stop-opacity="0"/></radialGradient>
+    <radialGradient id="hxr"><stop offset="0" stop-color="#FF4D5E" stop-opacity=".85"/><stop offset="1" stop-color="#FF4D5E" stop-opacity="0"/></radialGradient>
+    <clipPath id="hxc"><path d="M22 96C22 84 30 78 44 76L88 70 118 46C124 41 132 38 142 38H196C206 38 214 42 220 48L246 72 272 78C282 80 288 86 288 96V104C288 108 285 110 281 110H28C24 110 22 107 22 103Z"/></clipPath></defs>
+    <circle class="hx-glow b" cx="152" cy="34" r="46" fill="url(#hxg)"/><circle class="hx-glow r" cx="176" cy="34" r="40" fill="url(#hxr)"/>
+    <path d="M286 84 L300 70 L300 108 Z" fill="url(#hxl)"/>
+    <ellipse cx="152" cy="124" rx="136" ry="9" fill="#000" opacity=".55"/>
+    <path d="M22 96C22 84 30 78 44 76L88 70 118 46C124 41 132 38 142 38H196C206 38 214 42 220 48L246 72 272 78C282 80 288 86 288 96V104C288 108 285 110 281 110H28C24 110 22 107 22 103Z" fill="url(#hxb)"/>
+    <g clip-path="url(#hxc)"><rect x="0" y="86" width="300" height="11" fill="#1D4ED8"/><rect x="0" y="97" width="300" height="3" fill="#FACC15"/><rect x="0" y="104" width="300" height="8" fill="#1E293B" opacity=".35"/></g>
+    <path d="M98 72 124 50C128 47 133 45 140 45H165V72Z" fill="url(#hxw)"/><path d="M171 45H194C202 45 207 48 212 53L232 72H171Z" fill="url(#hxw)"/>
+    <path d="M168 45V108M100 74V108" stroke="#7C8AA5" stroke-width="1.2" opacity=".6"/>
+    <rect x="148" y="40" width="9" height="2.4" rx="1.2" fill="#64748B"/><rect x="232" y="78" width="10" height="2.4" rx="1.2" fill="#64748B"/>
+    <path d="M276 82h10v8h-10z" fill="#FFF8D6"/><path d="M24 84h7v9h-7z" fill="#EF4444"/>
+    <rect x="140" y="31" width="44" height="7" rx="3" fill="#0F172A"/><rect class="hx-lb b" x="142" y="32" width="19" height="5" rx="2" fill="#3B82F6"/><rect class="hx-lb r" x="163" y="32" width="19" height="5" rx="2" fill="#EF4444"/>
+    ${[78, 226].map(x => `<circle cx="${x}" cy="110" r="21" fill="#0B1220"/><circle cx="${x}" cy="110" r="13" fill="#64748B"/><circle cx="${x}" cy="110" r="9" fill="#CBD5E1"/><circle cx="${x}" cy="110" r="3" fill="#334155"/>`).join('')}
+  </svg>`;
+}
+function homeTop(n) {
+  const pr = S.profile; const nm = pr.nume ? cap(pr.nume.toLowerCase()) : (pr.prenume || '');
+  const who = nm ? `${esc(pr.grad ? cap(pr.grad) : 'Agent')} ${esc(nm)}` : '';
+  return `<section class="hx">
+    <div class="hx-top">
+      <span class="hx-logo">${mark('m-hx')}</span>
+      <div class="hx-brand"><b>WorkShift</b><span>Management Ture</span></div>
+      <button class="hx-bell" data-go="notificari" aria-label="Notificări">${ic('bell')}${n ? `<span class="badge">${n}</span>` : ''}</button>
+      <button class="hx-av" data-go="profil" aria-label="Profil">${avatar(54)}</button>
+    </div>
+    <div class="hx-banner">
+      <div class="hx-sky" aria-hidden="true"></div>
+      <div class="hx-txt"><h1>Bun venit${who ? `,<br>${who}!` : '!'}</h1><p>Servim. Protejăm. Respectăm.</p><i class="hx-tri"></i></div>
+      ${carSVG()}
+    </div>
+  </section>`;
+}
+function homeNow(tk, st, p, y, m) {
+  const loc = placeOf(); const now = Date.now();
+  const tT = typeById(S.shifts[tk]);
+  let cur = null;
+  if (st.on) cur = { k: st.key, t: st.t, title: 'Tură actuală', pill: ['live', 'Activă'] };
+  else if (tT) { const sp = spanOf(tk); const done = sp && sp.e.getTime() <= now;
+    cur = { k: tk, t: tT, title: 'Tura de azi', pill: !tT.work ? ['free', ['CO', 'COS', 'CM'].includes(tT.id) ? 'Concediu' : 'Liber'] : done ? ['done', 'Încheiată'] : ['plan', 'Programată'] }; }
+  const s = cur && shiftOf(cur.k);
+  const nowCard = cur ? `<button class="hx-now" data-go="tura/${cur.k}" style="--c:${cur.t.color}">
+      <span class="hx-now-ic">${ic(cur.t.work ? 'cal' : 'palm')}</span>
+      <div class="hx-now-t"><small>${cur.title}</small><b>${esc(cur.t.name)}</b>${s?.start ? `<strong>${s.start} – ${s.end}</strong>` : ''}${loc && cur.t.work ? `<span>${ic('pin')} ${esc(loc)}</span>` : ''}</div>
+      <span class="hx-pill ${cur.pill[0]}"><i></i>${cur.pill[1]}</span></button>`
+    : `<div class="hx-now"><span class="hx-now-ic">${ic('palm')}</span><div class="hx-now-t"><small>Azi</small><b>Nicio tură</b></div><span class="hx-pill free"><i></i>Liber</span></div>`;
+  // the tiles
+  let todayH = 0, todayP = 0;
+  { const k = st.on ? st.key : tk; const sp = spanOf(k);
+    if (sp && sp.t.work) { const len = (sp.e - sp.s) / 36e5; const done = Math.min(len, Math.max(0, (now - sp.s) / 36e5)); todayH = st.on ? done : sp.e.getTime() <= now ? dayHours(k).worked : 0; todayP = len ? Math.min(1, todayH / len) : 0; } }
+  let nights = 0, freeLeft = 0;
+  for (let d = 1; d <= daysIn(y, m); d++) { const k = key(y, m, d); const t = typeById(S.shifts[k]); const sk = shiftOf(k); if (sk && isNightT({ ...sk.t, start: sk.start })) nights++; if (k >= tk && t && (t.id === 'L' || t.id === 'REC')) freeLeft++; }
+  const barsSvg = cls => `<svg class="hx-bars ${cls}" viewBox="0 0 40 30" aria-hidden="true">${[8, 13, 18, 23, 29].map((h, i) => `<rect x="${i * 8}" y="${30 - h}" width="5" height="${h}" rx="1.5"/>`).join('')}</svg>`;
+  const tile = (icon, cls, label, val, extra) => `<div class="hx-tile ${cls}"><div class="hx-tl"><span class="hx-ti">${ic(icon)}</span><span>${label}</span></div><b>${val}</b>${extra}</div>`;
+  const tiles = `<div class="hx-grid">
+    ${tile('clock', 'blue', 'Ore lucrate astăzi', `${fmtH(todayH)}h`, `<div class="hx-prog"><i style="width:${Math.round(todayP * 100)}%"></i></div>`)}
+    ${tile('cal', 'blue', 'Ture luna curentă', `<span data-count="${p.shifts}">0</span>`, barsSvg('blue'))}
+    ${tile('moon', 'violet', 'Ture de noapte luna asta', `<span data-count="${nights}">0</span>`, barsSvg('violet'))}
+    ${tile('palm', 'green', 'Zile libere rămase', `<span data-count="${freeLeft}">0</span>`, barsSvg('green'))}
+  </div>`;
+  // the next shift after the current one
+  let nx = null;
+  for (let i = 0; i < 62 && !nx; i++) { const k = addDays(tk, i); const sp = spanOf(k); if (sp && sp.t.work && sp.s.getTime() > now && k !== cur?.k) nx = { k, sp, s: shiftOf(k) }; }
+  const nextRow = nx ? `<button class="hx-next" data-go="tura/${nx.k}" style="--c:${nx.sp.t.color}">
+      <div class="hx-next-h"><b>Următoarea tură</b>${ic('right')}</div>
+      <div class="hx-next-r"><span class="hx-next-ic">${ic('cal')}</span><div><b>${dmy(nx.k)} – ${esc(nx.sp.t.name)}</b><small>${nx.s.start ? `${nx.s.start} – ${nx.s.end}` : ''}${loc ? ` <i>|</i> ${esc(loc)}` : ''}</small></div><span class="hx-next-m ${isNightT({ ...nx.sp.t, start: nx.s.start }) ? 'night' : ''}">${ic(isNightT({ ...nx.sp.t, start: nx.s.start }) ? 'moon' : 'sun')}</span></div>
+    </button>` : '';
+  return `${nowCard}${tiles}${nextRow}<button class="hx-swap" data-go="schimb">${ic('swap')} Solicită schimb de tură</button>`;
+}
+
 /* ═════════════ CALENDAR ═════════════ */
 export function viewCal() {
   ui.cal ||= curYM();
-  const { y, m } = ui.cal; const v = ui.calView;
-  const head = `<h1 class="plan-title">PLANIFICARE PE LUNA ${MONTHS[m].toUpperCase()} ${y}</h1>`;
+  const { y, m } = ui.cal; const v = ui.calView || 'month';
+  if (v === 'month') return calMonth(y, m);
   const seg = `<div class="seg" role="tablist">${[['month', 'Lună'], ['week', 'Săptămână'], ['day', 'Zi']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-act="calview" data-v="${k}" role="tab">${l}</button>`).join('')}<i class="seg-ind" style="--n:3;--x:${['month', 'week', 'day'].indexOf(v)}"></i></div>`;
-  let body = '';
-  if (v === 'month') body = calMonth(y, m);
-  else if (v === 'week') body = calWeek();
-  else body = calDay();
-  return `${head}${seg}${body}<button class="fab" data-act="add-shift" aria-label="Adaugă tură">${ic('plus')}</button>`;
+  return `${seg}${v === 'week' ? calWeek() : calDay()}<button class="fab" data-act="add-shift" aria-label="Adaugă tură">${ic('plus')}</button>`;
 }
+/* 2026-12-05 design: one card with the month (days of the neighbouring months dimmed), a dot per day coloured by kind
+ * (zi / noapte / liber / concediu) with the shift code under it, the legend, then the shifts of the chosen day. */
+const CAT = { day: ['#3B82F6', 'Zi'], night: ['#8B5CF6', 'Noapte'], free: ['#22C55E', 'Liber'], leave: ['#F59E0B', 'Concediu'] };
+const catOf = k => { const s = shiftOf(k); if (!s) return null; const t = s.t;
+  if (['CO', 'COS', 'CM'].includes(t.id)) return 'leave'; if (!t.work) return 'free'; return isNightT({ ...t, start: s.start }) ? 'night' : 'day'; };
 function calMonth(y, m) {
-  const lead = monIndex(new Date(y, m, 1)); const n = daysIn(y, m); const tk = todayKey();
+  const lead = monIndex(new Date(y, m, 1)); const n = daysIn(y, m); const tk = todayKey(); const ym = key(y, m, 1).slice(0, 7);
+  const sel = ui.sel && ui.sel.startsWith(ym) ? ui.sel : (tk.startsWith(ym) ? tk : key(y, m, 1));
+  const prevN = daysIn(m ? y : y - 1, m ? m - 1 : 11);
   const cells = [];
-  for (let i = 0; i < lead; i++) cells.push('<div class="cell pad"></div>');
+  for (let i = 0; i < lead; i++) cells.push(`<span class="cx-c out"><b>${prevN - lead + i + 1}</b></span>`);
   for (let d = 1; d <= n; d++) {
-    const k = key(y, m, d); const t = typeById(S.shifts[k]); const info = dayInfo(k); const hn = holidayName(k);
-    const dow = new Date(y, m, d).getDay(); const s = t ? shiftOf(k) : null;
-    const night = !!(s && t.work && s.start && (+s.start.slice(0, 2) >= 18 || +s.start.slice(0, 2) < 5));
-    const pos = lead + d - 1; const wave = (pos % 7) + Math.floor(pos / 7);
-    cells.push(`<button class="cell ${isSwapped(k) ? 'swapped' : ''} ${k === tk ? 'is-today' : ''} ${t ? 'has' : ''} ${night ? 'night' : ''} ${t && !t.work ? 'off' : ''} ${dow === 0 || dow === 6 ? 'we' : ''} ${hn ? 'hol' : ''} ${k === ui.sel ? 'sel' : ''}" data-act="calday" data-k="${k}" style="--c:${t ? t.color : 'transparent'};--i:${lead + d};--w:${wave}" ${hn ? `title="${esc(hn)}"` : ''}>
-      <span class="c-num">${d}</span><span class="c-code">${t ? esc(t.code) : ''}</span>${t?.work ? `<span class="c-ic">${ic(night ? 'moon' : 'sun')}</span>` : ''}${info.partners?.length && t?.work ? `<span class="c-mate">${esc(mateShort(info.partners))}</span>` : ''}
-      <span class="c-marks">${(S.tasks[k] || []).some(x => !x.done) ? '<i class="mk-task"></i>' : ''}${info.partners?.length ? '<i class="mk-pat"></i>' : ''}${S.notes[k]?.length ? '<i class="mk-note"></i>' : ''}${info.extra ? '<i class="mk-ot"></i>' : ''}${S.merits?.[k]?.length ? '<i class="mk-merit"></i>' : ''}${isSwapped(k) ? '<i class="mk-swap">⇄</i>' : ''}</span>
-      ${isForced(k) ? '<span class="c-force">F</span>' : ''}</button>`);
+    const k = key(y, m, d); const t = typeById(S.shifts[k]); const c = catOf(k); const hn = holidayName(k);
+    cells.push(`<button class="cx-c ${k === tk ? 'today' : ''} ${k === sel ? 'sel' : ''} ${isSwapped(k) ? 'swapped' : ''} ${hn ? 'hol' : ''}" data-act="calday" data-k="${k}" style="--d:${c ? CAT[c][0] : 'transparent'};--i:${lead + d}" ${hn ? `title="${esc(hn)}"` : ''}>
+      <b>${d}</b>${t ? `<i class="cx-dot"></i><small>${esc(t.code)}</small>` : ''}${isForced(k) ? '<em class="cx-f">F</em>' : ''}</button>`);
   }
+  for (let d = 1; cells.length % 7; d++) cells.push(`<span class="cx-c out"><b>${d}</b></span>`);
   const p = pontaj(y, m);
-  const sel = ui.sel && ui.sel.startsWith(key(y, m, 1).slice(0, 7)) ? ui.sel : (tk.startsWith(key(y, m, 1).slice(0, 7)) ? tk : null);
-  const away = !tk.startsWith(key(y, m, 1).slice(0, 7));
-  return `${monthNav(y, m, 'calmonth')}
-    ${away ? `<button class="cal-today" data-act="caltoday">${ic('today')} Înapoi la azi</button>` : ''}
+  return `<section class="cx-card" id="cal">
+      <div class="cx-head"><button class="cx-nav" data-act="calmonth" data-d="-1" aria-label="Luna anterioară">${ic('left')}</button><b>${cap(MONTHS[m])} ${y}</b><button class="cx-nav" data-act="calmonth" data-d="1" aria-label="Luna următoare">${ic('right')}</button></div>
+      <div class="cx-dow">${DOW_MON.map(d => `<span>${d}</span>`).join('')}</div>
+      <div class="cx-grid">${cells.join('')}</div>
+    </section>
+    ${!tk.startsWith(ym) ? `<button class="cal-today" data-act="caltoday">${ic('today')} Înapoi la azi</button>` : ''}
+    <div class="cx-legend">${Object.values(CAT).map(([c, l]) => `<span><i style="--d:${c}"></i>${l}</span>`).join('')}</div>
+    <div id="cx-dayblk">${dayBlock(sel)}</div>
+    <div class="cal-acts"><button class="cal-refresh" data-act="cal-refresh">${ic('loop')} Actualizează</button><button class="cal-refresh send" data-act="cal-send" data-m="${ym}">${ic('up')} Trimite echipei</button></div>
     ${calHero(y, m, p)}
-    <div class="cal-acts"><button class="cal-refresh" data-act="cal-refresh">${ic('loop')} Actualizează</button><button class="cal-refresh send" data-act="cal-send" data-m="${key(y, m, 1).slice(0, 7)}">${ic('up')} Trimite echipei</button></div>
-    <div class="cal" id="cal"><div class="dow">${DOW_MON.map((d, i) => `<span class="${!away && monIndex(new Date()) === i ? 'on' : ''}">${d}</span>`).join('')}</div><div class="grid">${cells.join('')}</div></div>
-    <p class="cal-hint">Atinge o zi ca să vezi cine e pe schimburi · atinge-o din nou ca s-o deschizi · glisează pentru altă lună</p>
-    ${sel ? daySummary(sel) : ''}
-    <section class="card"><div class="card-head"><h2>Legendă</h2><button class="chip-btn ${ui.paint != null ? 'on' : ''}" data-act="paint">${ic('brush')} ${ui.paint != null ? 'Gata' : 'Editare rapidă'}</button></div>
+    <section class="card"><div class="card-head"><h2>Tipuri de tură</h2><button class="chip-btn ${ui.paint != null ? 'on' : ''}" data-act="paint">${ic('brush')} ${ui.paint != null ? 'Gata' : 'Editare rapidă'}</button></div>
       ${ui.paint != null ? '<p class="muted small">Alege tipul și atinge zilele din calendar.</p>' : ''}
       <div class="legend ${ui.paint != null ? 'painting' : ''}">${S.types.map(t => `<button class="lg ${ui.paint === t.id ? 'on' : ''}" data-act="paintpick" data-id="${t.id}" style="--c:${t.color}"><i></i>${esc(t.code)}<span>${esc(t.name)}</span>${p.per[t.id] ? `<em>${p.per[t.id]}</em>` : ''}</button>`).join('')}${ui.paint != null ? `<button class="lg ${ui.paint === '' ? 'on' : ''}" data-act="paintpick" data-id="" style="--c:#94A3B8"><i></i>×<span>Șterge</span></button>` : ''}</div>
-      <div class="cal-key"><span><i class="mk-task"></i>task</span><span><i class="mk-pat"></i>colegi</span><span><i class="mk-note"></i>notiță</span><span><i class="mk-ot"></i>ore supl.</span><span><i class="mk-merit"></i>merit</span><span class="fk">F forțare</span><span class="sw">⇄ schimb</span></div>
-    </section>`;
+    </section>
+    <p class="cal-hint">Atinge o zi ca să vezi turele · atinge-o din nou ca s-o deschizi · glisează pentru altă lună</p>`;
 }
+function dayBlock(k) {
+  const d = parseKey(k); const s = shiftOf(k); const c = catOf(k); const loc = placeOf();
+  let card = '';
+  if (s) {
+    const sp = spanOf(k); const now = Date.now();
+    const pill = c === 'leave' ? ['leave', 'Concediu'] : c === 'free' ? ['free', 'Liber'] : sp && now >= sp.s && now < sp.e ? ['live', 'Activă'] : sp && sp.e.getTime() <= now ? ['done', 'Încheiată'] : ['plan', 'Programată'];
+    card = `<button class="cx-shift ${c}" data-go="tura/${k}" style="--d:${CAT[c][0]}">
+      <span class="cx-si">${ic(c === 'night' ? 'moon' : c === 'day' ? 'sun' : 'palm')}</span>
+      <div><b>${esc(s.t.name)}</b>${s.start ? `<strong>${s.start} – ${s.end}</strong>` : ''}${loc && s.t.work ? `<small>${esc(loc)}</small>` : ''}${isForced(k) ? '<span class="force-chip">Forțare</span>' : ''}</div>
+      <span class="cx-pill ${pill[0]}">${pill[1]}</span></button>`;
+  } else card = `<div class="cx-shift none"><span class="cx-si">${ic('cal')}</span><div><b>Nicio tură</b><small>Ziua nu e în planificare</small></div></div>`;
+  const inc = S.swapIn || 0;
+  return `<h2 class="cx-h">Turele din ${d.getDate()} ${MONTHS[d.getMonth()]}</h2>${card}
+    <button class="cx-add" data-act="add-shift">${ic('plus')} ${s ? 'Modifică sau adaugă tură' : 'Adaugă tură'}</button>
+    <button class="cx-swaps" data-go="schimb"><span class="cx-sw-ic">${ic('users')}</span><div><b>Schimburi de ture</b><small>${inc ? `Ai ${inc} ${inc === 1 ? 'cerere' : 'cereri'} în așteptare` : 'Cere sau primește un schimb de tură'}</small></div>${ic('right')}</button>
+    ${crewHTML(k)}`;
+}
+actions['cal-filter'] = () => openSheet(() => `<div class="sheet-head"><div><h3>Afișare calendar</h3></div><button class="icon-btn" data-act="close" aria-label="Închide">${ic('x')}</button></div>
+  <div class="cx-fl">${[['month', 'Lună', 'cal'], ['week', 'Săptămână', 'list'], ['day', 'Zi', 'today']].map(([v, l, i]) => `<button class="cx-fo ${(ui.calView || 'month') === v ? 'on' : ''}" data-act="cx-view" data-v="${v}">${ic(i)} ${l}</button>`).join('')}
+  <button class="cx-fo ${ui.paint != null ? 'on' : ''}" data-act="cx-paint">${ic('brush')} Editare rapidă</button></div>`);
+actions['cx-view'] = el => { ui.calView = el.dataset.v; closeSheet(); nav.refresh(0); };
+actions['cx-paint'] = () => { closeSheet(); ui.calView = 'month'; actions.paint(); };
 const mateShort = ps => ps[0].split(/\s+/)[0];
 /** 2026-12-01 ("calendarul și mai spectaculos"): the month at a glance above the grid: hours against the norm in a
  *  ring, the counts that matter, and a ribbon with one stripe per day in the shift's colour. */
@@ -243,19 +340,14 @@ actions.calmonth = el => { const d = +el.dataset.d; ui.cal = shiftMonth(ui.cal.y
 actions.calweek = el => { const cur = ui.sel && ui.cal && ui.sel.startsWith(key(ui.cal.y, ui.cal.m, 1).slice(0, 7)) ? ui.sel : (ui.cal && !todayKey().startsWith(key(ui.cal.y, ui.cal.m, 1).slice(0, 7)) ? key(ui.cal.y, ui.cal.m, 1) : todayKey()); ui.sel = addDays(cur, +el.dataset.d); const d = parseKey(ui.sel); ui.cal = { y: d.getFullYear(), m: d.getMonth() }; nav.refresh(+el.dataset.d > 0 ? 1 : -1); };
 actions.calday = el => {
   const k = el.dataset.k;
-  if (ui.paint != null) {
-    setShift(k, ui.paint || null, 'Editare rapidă'); save(); haptic();
-    const t = typeById(ui.paint); el.style.setProperty('--c', t ? t.color : 'transparent'); el.classList.toggle('has', !!t);
-    el.querySelector('.c-code').textContent = t ? t.code : ''; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); return;
-  }
+  if (ui.paint != null) { setShift(k, ui.paint || null, 'Editare rapidă'); save(); haptic(); ui.sel = k; nav.refresh(0, true); return; }
   if (ui.sel === k) { nav.go(`tura/${k}`); return; }
   // the cameos: someone from the left comments a CM day or a forțare
   if (typeById(S.shifts[k])?.id === 'CM' || /^CM$/i.test(typeById(S.shifts[k])?.code || '')) showCameo('cm');
   else if (isForced(k)) showCameo('force');
   else if (S.settings.cameoFun !== false) { const t = typeById(S.shifts[k]); if (t?.work || ['L', 'CO', 'REC', 'CURS'].includes(t?.id)) { const dow = parseKey(k).getDay(); showCameo('me', { who: myName(), line: shiftLine(t.id, { weekend: dow === 0 || dow === 6, holiday: !!holidayName(k) }), tone: t.color }); } }
-  ui.sel = k; $$('.cell.sel').forEach(c => c.classList.remove('sel')); el.classList.add('sel');
-  const old = $('.day-sum-wrap'); const html = daySummary(k);
-  if (old) old.outerHTML = html; else $('#cal').insertAdjacentHTML('afterend', html);
+  ui.sel = k; $$('.cx-c.sel, .cell.sel').forEach(c => c.classList.remove('sel')); el.classList.add('sel');
+  const blk = $('#cx-dayblk'); if (blk) blk.innerHTML = dayBlock(k);
   haptic(4);
 };
 actions.paint = () => { ui.paint = ui.paint != null ? null : (S.types[0]?.id ?? ''); nav.refresh(0); };

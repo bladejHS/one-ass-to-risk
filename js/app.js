@@ -53,6 +53,8 @@ function topbar(route) {
   const R = ROUTES[route]; const n = unread();
   const theme = `<button class="icon-btn" data-act="theme-toggle" aria-label="Schimbă tema">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>`;
   if (R.bare) return '';
+  // 2026-12-05 design: the calendar has its own bar — back to Acasă, the title in the middle, the view filter
+  if (route === 'cal' || route === 'nume') return `<button class="icon-btn round" data-go="home" aria-label="Acasă">${ic('left')}</button><b class="top-title">Calendar Ture</b><span class="top-r"><button class="icon-btn round" data-act="cal-filter" aria-label="Afișare">${ic('filter')}</button></span>`;
   if (R.back) return `<button class="icon-btn" data-act="back" aria-label="Înapoi">${ic('left')}</button><b class="top-title">${esc(R.title)}</b><span class="top-r">${theme}</span>`;
   return `<span class="brand">${mark('m-sm')}${wordmark('wm-sm')}</span><span class="top-r">${flag('f-patch')}${theme}<button class="icon-btn bell" data-go="notificari" aria-label="Notificări">${ic('bell')}${n ? `<span class="badge">${n}</span>` : ''}</button></span>`;
 }
@@ -63,7 +65,7 @@ function render(dir = 0, keepScroll = false) {
   const { r, p } = parseHash(); const R = ROUTES[r];
   ui.route = r; ui.param = p; ui.tab = R.tab || ROUTES[R.back]?.tab || 'home';
   const view = $('#view'); const top = $('#top');
-  top.innerHTML = topbar(r); top.classList.toggle('hidden', !!R.bare); top.classList.toggle('sub', !!R.back);
+  top.innerHTML = topbar(r); top.classList.toggle('hidden', !!R.bare); top.classList.toggle('sub', !!R.back || r === 'cal' || r === 'nume');
   document.body.classList.toggle('sub-page', !!R.back);
   const y = scrollY;
   view.innerHTML = R.render(p);

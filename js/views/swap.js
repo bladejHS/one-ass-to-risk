@@ -1,7 +1,7 @@
 // Schimb de tură (2026-12-02, the user: "în meniul rapid schimb de tură, mai spectaculos și mai ușor de utilizat,
 // să trimită cerere către celălalt coleg și să-i apară notificare"). Three taps: the day → the colleague → Trimite.
 // Colleagues and their shifts come from the team planning; forțare is checked with the same rules as the calendar.
-import { S } from '../store.js';
+import { S, save } from '../store.js';
 import { $, esc, toast, actions, ui, nav, haptic, busy, openSheet, closeSheet } from '../core.js';
 import { ic } from '../icons.js';
 import { addDays, todayKey, parseKey, longDate, DOW_SHORT } from '../dates.js';
@@ -42,6 +42,7 @@ export function viewSwap() {
     return { m, theirs, same, ok: o && !o.issues.length, html: `<button class="sx-mate ${same ? 'dim' : ''}" data-act="sx-pick" data-id="${m.id}" ${same ? 'disabled' : ''}>${face(m)}<span class="sx-mt"><b>${esc(m.display_name)}</b>${badge}</span>${chipT(theirs)}</button>` };
   }).sort((a, b) => (a.same - b.same) || (b.ok - a.ok)) : [];
   const inc = online ? data.reqs.filter(r => r.to_user === meId && r.status === 'pending') : [];
+  if (online && S.swapIn !== inc.length) { S.swapIn = inc.length; save(); }   // shown on the calendar ("Ai N cereri în așteptare")
   const out = online ? data.reqs.filter(r => r.from_user === meId && r.status === 'pending') : [];
   const who = id => data?.members?.find(m => m.id === id) || { display_name: 'Coleg' };
   const reqCard = (r, kind) => { const o = who(kind === 'in' ? r.from_user : r.to_user);
