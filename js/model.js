@@ -131,7 +131,7 @@ function spanT(k, id, ov = {}) {
 }
 /** Hours of rest between shift idA on day kA and shift idB on the next day kB (null if one of them isn't timed work). */
 export function gap(kA, idA, kB, idB, ovA, ovB) { const a = spanT(kA, idA, ovA), b = spanT(kB, idB, ovB); return a && b ? (b.s - a.e) / 36e5 : null; }
-const LEAVE = new Set(['CO', 'CM', 'REC']);
+const LEAVE = new Set(['CO', 'COS', 'CM', 'REC']);
 /**
  * Everyone from the imported planning who has a different shift on day k.
  * For each: what I'd get, what they'd get, and the forțări (< 12 h rest) the swap would create.

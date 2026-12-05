@@ -21,6 +21,7 @@ const BUILTIN = {
   L: ['L', 'LB', 'LIBER', 'LIBERA', 'R', 'REPAUS', '-', '–', '—', 'LP', 'RL'],
   '24': ['24', '24H', '24 H', 'S24'],
   CO: ['CO', 'C', 'CONCEDIU', 'CONCEDIU ODIHNA', 'CONCEDIU DE ODIHNA'],
+  COS: ['COS', 'ANTENA', 'CONCEDIU ANTENA', 'CONCEDIU DE ANTENA'],
   CM: ['CM', 'MEDICAL', 'CONCEDIU MEDICAL', 'BOALA'],
 };
 

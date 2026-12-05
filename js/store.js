@@ -16,6 +16,7 @@ export const DEFAULT_TYPES = [
   { id: 'L', name: 'Liber', code: 'L', start: '', end: '', color: '#94A3B8', work: false },
   { id: 'REC', name: 'Recuperare', code: 'R', start: '', end: '', color: '#E8B94F', work: false, recovery: true },
   { id: 'CO', name: 'Concediu de odihnă', code: 'CO', start: '', end: '', color: '#20B879', work: false },
+  { id: 'COS', name: 'Concediu de antenă', code: 'COS', start: '', end: '', color: '#0D9488', work: false },
   { id: 'CM', name: 'Concediu medical', code: 'CM', start: '', end: '', color: '#EF4444', work: false },
 ];
 
@@ -46,6 +47,17 @@ function migrate(o) {
   o.settings = { ...f.settings, ...o.settings };
   if (!o.types.some(t => t.id === 'REC')) o.types.splice(Math.max(0, o.types.findIndex(t => t.id === 'L') + 1), 0, { ...DEFAULT_TYPES.find(t => t.id === 'REC') });
   if (!o.settings.onboarded && Object.keys(o.shifts).length) o.settings.onboarded = true;
+  // 2026-12-05, the user: "COS = concediu de antenă" (not a work shift). A type made earlier from an unknown "COS"
+  // (a "Tură COS" counted as work) becomes it, keeping the days already marked
+  if (!o.types.some(t => t.id === 'COS')) {
+    const old = o.types.find(t => String(t.code).trim().toUpperCase() === 'COS');
+    if (old) {
+      const was = old.id; Object.assign(old, { id: 'COS', name: 'Concediu de antenă', code: 'COS', start: '', end: '', work: false });
+      for (const k of Object.keys(o.shifts || {})) if (o.shifts[k] === was) o.shifts[k] = 'COS';
+      for (const row of Object.values(o.roster || {})) for (const k of Object.keys(row)) if (row[k] === was) row[k] = 'COS';
+      for (const a of Object.keys(o.aliases || {})) if (o.aliases[a] === was) o.aliases[a] = 'COS';
+    } else o.types.splice(Math.max(0, o.types.findIndex(t => t.id === 'CO') + 1), 0, { ...DEFAULT_TYPES.find(t => t.id === 'COS') });
+  }
   // 2026-12-05, the user: "elimină verifică planificarea" → no review step, no leftover notices
   delete o.nameReview; delete o.readChecks;
   if (Array.isArray(o.notifs)) o.notifs = o.notifs.filter(n => n.go !== 'nume');
