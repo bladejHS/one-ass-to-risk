@@ -52,9 +52,6 @@ export function issues() {
         list.push({ kind: 'sequence', name, date: dates[i], options: [days[dates[i]]], note: `${a.code} urmat de ${b.code} fără pauză` });
     }
   }
-  // days where the photo's totals (SCHIMB 1/2/3, LIBER) don't match what was read
-  for (const k of S.readChecks?.bad || []) if (!S.readChecks.ok?.includes(k)) list.push({ kind: 'day', name: '', date: k, options: [] });
   return list;
 }
-export const dayOk = k => { if (!S.readChecks) return; (S.readChecks.ok ||= []).push(k); };
 export const settle = (name, date, typeId) => { S.rosterFix ||= {}; (S.rosterFix[name] ||= {})[date] = typeId; };

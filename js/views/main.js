@@ -1,5 +1,4 @@
-import { merged, issues } from '../validate.js';
-const checkCount = () => { try { return issues().length; } catch { return 0; } };
+import { merged } from '../validate.js';
 import { canonical, samePeople, samePeopleLoose } from '../people.js';
 // Acasă, Calendar, Detalii / Adăugare tură, Pontaj, Salariu, Rapoarte.
 import { S, save, typeById, durationH, audit, newId } from '../store.js';
@@ -120,7 +119,6 @@ function calMonth(y, m) {
   return `${monthNav(y, m, 'calmonth')}
     ${away ? `<button class="cal-today" data-act="caltoday">${ic('today')} Înapoi la azi</button>` : ''}
     ${calHero(y, m, p)}
-    ${(() => { const n = (S.nameReview?.length || 0) + checkCount(); return n ? `<button class="cal-names" data-go="nume">${ic('alert')} Verifică planificarea: ${n} ${n === 1 ? 'lucru' : 'lucruri'} ${ic('right')}</button>` : ''; })()}
     <div class="cal-acts"><button class="cal-refresh" data-act="cal-refresh">${ic('loop')} Actualizează</button><button class="cal-refresh send" data-act="cal-send" data-m="${key(y, m, 1).slice(0, 7)}">${ic('up')} Trimite echipei</button></div>
     <div class="cal" id="cal"><div class="dow">${DOW_MON.map((d, i) => `<span class="${!away && monIndex(new Date()) === i ? 'on' : ''}">${d}</span>`).join('')}</div><div class="grid">${cells.join('')}</div></div>
     <p class="cal-hint">Atinge o zi ca să vezi cine e pe schimburi · atinge-o din nou ca s-o deschizi · glisează pentru altă lună</p>

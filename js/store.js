@@ -46,6 +46,9 @@ function migrate(o) {
   o.settings = { ...f.settings, ...o.settings };
   if (!o.types.some(t => t.id === 'REC')) o.types.splice(Math.max(0, o.types.findIndex(t => t.id === 'L') + 1), 0, { ...DEFAULT_TYPES.find(t => t.id === 'REC') });
   if (!o.settings.onboarded && Object.keys(o.shifts).length) o.settings.onboarded = true;
+  // 2026-12-05, the user: "elimină verifică planificarea" → no review step, no leftover notices
+  delete o.nameReview; delete o.readChecks;
+  if (Array.isArray(o.notifs)) o.notifs = o.notifs.filter(n => n.go !== 'nume');
   return o;
 }
 
