@@ -1134,3 +1134,12 @@ body.ch-shield #ch-list, body.ch-shield .ch-head { filter: blur(16px); }
 .wn-item b { display: block; font-size: 15.5px; margin-bottom: 3px; } .wn-item span { font-size: 13.5px; line-height: 1.45; color: var(--text2, #A7B0C0); }
 .wn-go { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); margin-top: 4px; box-shadow: 0 14px 30px -10px rgba(47, 123, 255, .8); }
 @media (prefers-reduced-motion: reduce) { .wn-glow { animation: none; } .wn-item, .wn-top { transition: none; } }
+
+/* ── Fundalul chatului (2026-12-07, poza aleasă de utilizator) ── */
+.ch-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(180deg, rgba(5, 8, 16, .62) 0%, rgba(5, 8, 16, .45) 40%, rgba(5, 8, 16, .78) 100%), url("../img/chat-bg.jpg") center 30% / cover no-repeat, #05080f; }
+.ch-head, #ch-list { position: relative; z-index: 1; }
+.ch-head { background: rgba(14, 20, 34, .72); backdrop-filter: blur(12px); }
+#ch-list .ch-b { background: rgba(18, 24, 38, .82); backdrop-filter: blur(8px); }
+#ch-list .ch-msg.me .ch-b { background: linear-gradient(150deg, rgba(47, 123, 255, .95), rgba(20, 82, 201, .95)); }
+#ch-list .ch-day span { background: rgba(14, 20, 34, .8); }
+#ch-list .ch-empty { background: rgba(14, 20, 34, .6); border-radius: 18px; }

@@ -108,7 +108,7 @@ export function viewChat() {
     <button class="btn primary wide" data-act="team-code">${ic('users')} Am codul echipei</button></section>`;
   const n = Object.keys(st.members).length;
   setTimeout(() => { window.scrollTo({ top: document.body.scrollHeight }); markSeen(); mountMaps(); }, 30);
-  return `${watermark()}<section class="ch-head"><span class="ch-h-ic">${ic('chat')}</span><div><b>${esc(st.prof.team?.name || 'Echipa')}</b><small>${n} ${n === 1 ? 'membru' : 'membri'} · vede toată echipa</small></div></section>
+  return `<div class="ch-bg" aria-hidden="true"></div>${watermark()}<section class="ch-head"><span class="ch-h-ic">${ic('chat')}</span><div><b>${esc(st.prof.team?.name || 'Echipa')}</b><small>${n} ${n === 1 ? 'membru' : 'membri'} · vede toată echipa</small></div></section>
     <div id="ch-list" class="ch-list">${listHTML()}</div>
     <div class="ch-bar">
       <textarea id="ch-in" rows="1" maxlength="2000" placeholder="Mesaj pentru echipă…" aria-label="Mesaj">${esc(ui.chatDraft || '')}</textarea>
