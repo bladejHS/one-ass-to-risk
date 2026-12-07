@@ -189,3 +189,8 @@ do $$ begin alter publication supabase_realtime add table public.team_messages; 
 -- files readable only while the story is live; views in story_views (the author sees who watched).
 -- See the migration for the full SQL: tables stories / story_views, RPC delete_story (soft delete),
 -- storage policies stories_upload (own folder team/user/) and stories_view (live story of my team).
+
+-- ── alarms in the team chat (2026-12-07, migration chat_alarm_messages) ──
+-- team_messages.kind ('text' | 'alarm') + meta jsonb (alarm_id, kind, note, lat, lng, acc, going[], resolved_at).
+-- Triggers alarm_to_chat (alarms insert / resolved) and alarm_response_to_chat (who is on the way) write them;
+-- the client insert policy only allows kind = 'text' and meta is null, so an alarm card can't be faked.

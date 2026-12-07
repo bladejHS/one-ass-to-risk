@@ -1054,3 +1054,31 @@ body.sub-page .tabs { transform: translate3d(0, 150%, 0); }
 .st-load { position: absolute; inset: 0; z-index: 2; display: none; place-items: center; color: #fff; } .st-load.on { display: grid; }
 .st-load .ic { width: 34px; height: 34px; animation: spin 1s linear infinite; }
 @media print { .st-viewer { display: none !important; } }
+
+/* ── Chat: protecție la copiere / captură (2026-12-07) ── */
+#ch-list { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#ch-list a { -webkit-touch-callout: none; }
+.ch-wm { position: fixed; inset: 0; z-index: 25; pointer-events: none; background-repeat: repeat; }
+#ch-list, .ch-head { transition: filter .12s; }
+body.ch-shield #ch-list, body.ch-shield .ch-head { filter: blur(16px); }
+@media print { #ch-list, .ch-head { display: none !important; } }
+
+/* ── Chat: solicitări de sprijin (2026-12-07) ── */
+.ch-alarm { align-self: stretch; margin: 10px 0 6px; padding: 12px; border-radius: 18px; background: linear-gradient(160deg, rgba(239, 68, 68, .22), rgba(127, 29, 29, .28)); border: 1px solid rgba(239, 68, 68, .55); box-shadow: 0 0 0 1px rgba(239, 68, 68, .15), 0 10px 30px -12px rgba(239, 68, 68, .55); }
+.ch-alarm.closed { background: var(--surface); border-color: rgba(148, 163, 184, .3); box-shadow: none; opacity: .85; }
+.ch-al-top { display: flex; align-items: center; gap: 10px; }
+.ch-al-top b { display: block; font-size: 14px; letter-spacing: .04em; color: #FCA5A5; } .ch-alarm.closed .ch-al-top b { color: var(--text2); letter-spacing: 0; }
+.ch-al-top small { font-size: 12.5px; color: var(--text2); }
+.ch-al-ic { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #EF4444; color: #fff; }
+.ch-alarm:not(.closed) .ch-al-ic { animation: chAlPulse 1.6s ease-out infinite; }
+@keyframes chAlPulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .6); } 100% { box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); } }
+.ch-alarm.closed .ch-al-ic { background: #475569; }
+.ch-al-kind { margin: 10px 0 8px; font-size: 17px; font-weight: 800; color: var(--text); }
+.ch-al-kind span { display: block; font-size: 14px; font-weight: 600; color: var(--text2); margin-top: 2px; }
+.ch-map { height: 150px; border-radius: 12px; overflow: hidden; background: #1f2937; margin-bottom: 8px; }
+.ch-al-loc { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text2); } .ch-al-loc .ic { width: 15px; height: 15px; color: #FCA5A5; }
+.ch-al-nav { display: flex; gap: 8px; margin-top: 8px; }
+.ch-al-nav a { flex: 1; text-align: center; padding: 9px 0; border-radius: 12px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); color: var(--text); font-weight: 700; font-size: 14px; text-decoration: none; }
+.ch-al-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--text2); }
+.ch-al-foot .ok { color: #34D399; font-weight: 700; }
+.ch-al-go { border: 0; border-radius: 12px; padding: 8px 12px; background: #EF4444; color: #fff; font-weight: 800; font-size: 13px; }
