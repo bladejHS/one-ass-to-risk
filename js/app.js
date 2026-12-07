@@ -12,6 +12,7 @@ import { viewMerits } from './views/merits.js';
 import { viewOnline, bootCloud } from './views/online.js';
 import { viewPatrol, askTeamCode, showAlarm, askPhone } from './views/patrol.js';
 import { viewSwap } from './views/swap.js';
+import { viewChat } from './views/chat.js';
 
 const TABS = [['home', 'home', 'Acasă'], ['cal', 'cal', 'Calendar'], ['patrula', 'shield', 'Patrula'], ['pontaj', 'clock', 'Pontaj'], ['salariu', 'wallet', 'Salariu'], ['profil', 'user', 'Profil']];
 const ROUTES = {
@@ -33,6 +34,7 @@ const ROUTES = {
   colegi: { back: 'home', render: viewOnline, title: 'Colegii online' },
   patrula: { tab: 'patrula', render: viewPatrol, title: 'Patrula' },
   schimb: { back: 'home', render: viewSwap, title: 'Schimb de tură' },
+  chat: { back: 'home', render: viewChat, title: 'Chat echipă' },
   nume: { tab: 'cal', render: viewCal, title: 'Calendar' },
 };
 const scrollMem = {};
@@ -169,6 +171,6 @@ function splash() {
   askPhone().then(() => askTeamCode());
   // opened from an alarm notification
   { const m = location.hash.match(/alarm=([0-9a-f-]{36})/); if (m) import('./cloud.js').then(async c => { await c.client(); const a = (await c.activeAlarms()).find(x => x.id === m[1]); if (a) showAlarm(a, true); }); }
-  navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'swap') nav.go('schimb'); if (e.data?.type === 'alarm') import('./cloud.js').then(async c => { await c.client(); const a = (await c.activeAlarms()).find(x => x.id === e.data.id); if (a) showAlarm(a, true); }); });
+  navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'swap') nav.go('schimb'); if (e.data?.type === 'chat') nav.go('chat'); if (e.data?.type === 'alarm') import('./cloud.js').then(async c => { await c.client(); const a = (await c.activeAlarms()).find(x => x.id === e.data.id); if (a) showAlarm(a, true); }); });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

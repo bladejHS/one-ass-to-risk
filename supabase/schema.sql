@@ -157,3 +157,30 @@ create policy avatars_delete on storage.objects for delete to authenticated usin
 drop policy if exists avatars_select on storage.objects;
 create policy avatars_select on storage.objects for select to authenticated using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 -- Auth: Anonymous sign-ins must be ON (Authentication → Sign In / Providers). Applied to project djbxltgdxaxvuvxdaivx (eu-central-1).
+
+-- ── team chat (2026-12-07, migration team_chat) ──
+create table if not exists public.team_messages (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams(id) on delete cascade,
+  from_user uuid not null references auth.users(id) on delete cascade,
+  body text not null check (char_length(btrim(body)) between 1 and 2000),
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+create index if not exists team_messages_team_created on public.team_messages (team_id, created_at desc);
+alter table public.team_messages enable row level security;
+drop policy if exists team_messages_read on public.team_messages;
+create policy team_messages_read on public.team_messages for select to authenticated using (team_id = public.my_team());
+drop policy if exists team_messages_write on public.team_messages;
+create policy team_messages_write on public.team_messages for insert to authenticated
+  with check (from_user = auth.uid() and team_id = public.my_team() and deleted_at is null);
+create or replace function public.delete_message(msg uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.team_messages set body = '·', deleted_at = now() where id = msg and from_user = auth.uid() and deleted_at is null;
+end $$;
+revoke all on function public.delete_message(uuid) from public, anon;
+grant execute on function public.delete_message(uuid) to authenticated;
+grant select, insert on public.team_messages to authenticated;
+do $$ begin alter publication supabase_realtime add table public.team_messages; exception when duplicate_object then null; end $$;
+-- the "push" edge function (v5) has action 'chat': notifies the team except the author and whoever is in sleep mode

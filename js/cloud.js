@@ -268,9 +268,11 @@ export function subscribeTeam(teamId) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'rosters', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'team', row: p.new }))
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'teams', filter: `id=eq.${teamId}` }, p => emit({ type: 'team', row: p.new }))
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'alarms', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'alarm-update', row: p.new }))
-    .subscribe();
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'team_messages', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'chat', row: p.new, mine: p.new?.from_user === me?.id, isNew: p.eventType === 'INSERT' }))
+    // messages sent while the connection was still opening (or the phone slept) are fetched again once it is live
+    .subscribe(status => { if (status === 'SUBSCRIBED') emit({ type: 'chat-sync' }); });
 }
-export async function startTeam() { const prof = await myProfile(); if (prof?.team_id) { subscribeTeam(prof.team_id); if (!S.cloudRosterAt) await pullTeamRoster().catch(() => {}); resumeLocation(); team().catch(() => {}); pendingOffer().catch(() => {}); } return prof; }
+export async function startTeam() { const prof = await myProfile(); if (prof?.team_id) { subscribeTeam(prof.team_id); chatUnread().catch(() => {}); if (!S.cloudRosterAt) await pullTeamRoster().catch(() => {}); resumeLocation(); team().catch(() => {}); pendingOffer().catch(() => {}); } return prof; }
 /** The button "Actualizează planificarea": fetch the team planning again, whatever the last sync was. */
 export async function refreshPlanning() { await client(); if (!me) return { team: false }; const prof = await myProfile(); if (!prof?.team_id) return { team: false }; S.cloudRosterAt = null; const changed = await pullTeamRoster(); await team().catch(() => {}); await syncUp().catch(() => {}); return { team: true, changed }; }
 
@@ -293,3 +295,28 @@ export async function pendingOffer() {
 }
 export async function acceptOffer(o) { S.offersSeen = [...(S.offersSeen || []), o.id]; S.cloudRosterAt = null; save(); return pullTeamRoster(); }
 export function declineOffer(o) { S.offersSeen = [...(S.offersSeen || []), o.id]; save(); }
+
+/* ── team chat (2026-12-07, the user: "un chat cu toată echipa"): one conversation per team, live, with a push to
+   the colleagues who are not sleeping. Only the members of the team can read it (RLS on team_messages). ── */
+export async function chatMessages(limit = 120) {
+  const c = await client(); const prof = await myProfile(); if (!prof?.team_id) return { prof, list: [] };
+  const { data, error } = await c.from('team_messages').select('*').eq('team_id', prof.team_id).order('created_at', { ascending: false }).limit(limit);
+  if (error) throw error;
+  return { prof, list: (data || []).reverse() };
+}
+export async function sendMessage(text) {
+  const c = await client(); const prof = await myProfile(); if (!prof?.team_id) throw new Error('Intră întâi într-o echipă');
+  const body = String(text || '').trim().slice(0, 2000); if (!body) throw new Error('Scrie un mesaj');
+  const { data, error } = await c.from('team_messages').insert({ team_id: prof.team_id, from_user: me.id, body }).select().single();
+  if (error) throw error;
+  c.functions.invoke('push', { body: { action: 'chat', message_id: data.id } }).catch(() => {});
+  return data;
+}
+export async function deleteMessage(id) { const c = await client(); const { error } = await c.rpc('delete_message', { msg: id }); if (error) throw error; }
+/** Messages from colleagues newer than the last time I opened the chat. */
+export async function chatUnread() {
+  const c = await client(); const prof = await myProfile(); if (!prof?.team_id || !me) return 0;
+  let q = c.from('team_messages').select('id', { count: 'exact', head: true }).eq('team_id', prof.team_id).neq('from_user', me.id).is('deleted_at', null);
+  if (S.chatSeen) q = q.gt('created_at', S.chatSeen);
+  const { count } = await q; S.chatUnread = count || 0; save(); emit({ type: 'chat-count' }); return S.chatUnread;
+}

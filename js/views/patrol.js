@@ -41,6 +41,7 @@ export function viewPatrol() {
   const tile = (act, icon, title, sub, on, tone) => `<button class="pt-tile ${on ? 'on' : ''}" data-act="${act}" style="--k:${tone}"><span class="pt-ti">${ic(icon)}</span><b>${title}</b><small>${sub}</small>${on != null ? `<i class="pt-sw ${on ? 'on' : ''}"></i>` : ''}</button>`;
   return `<section class="pt-hero"><div class="pt-h-ic">${ic('shield')}</div><div><h1>Patrula</h1><p>${esc(st.prof.team?.name || '')}</p>
       <div class="pt-status"><span class="${cur ? 'live' : ''}">${cur ? `● În tură: ${esc(cur.name)} până la ${hhmm(end)}` : 'Nu ești în tură acum'}</span>${S.settings.sleeping ? '<span class="sleep">☾ Somn</span>' : ''}</div></div></section>
+    <button class="hx-swap hx-chat pt-chat" data-go="chat">${ic('chat')} Chat echipă${S.chatUnread ? `<span class="hx-chat-n">${S.chatUnread}</span>` : ''}</button>
     ${onWay ? `<div class="pt-onway">${ic('check')} Cealaltă echipă este pe drum!</div>` : ''}
     ${others.length ? `<section class="card pt-active"><div class="card-head"><h2>${ic('alert')} Alarme active</h2></div>${others.map(alarmRow).join('')}</section>` : ''}
     <section class="pt-alarm">

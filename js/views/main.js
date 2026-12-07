@@ -159,7 +159,8 @@ function homeNow(tk, st, p, y, m) {
       <div class="hx-next-h"><b>Următoarea tură</b>${ic('right')}</div>
       <div class="hx-next-r"><span class="hx-next-ic">${ic('cal')}</span><div><b>${dmy(nx.k)} – ${esc(nx.sp.t.name)}</b><small>${nx.s.start ? `${nx.s.start} – ${nx.s.end}` : ''}${loc ? ` <i>|</i> ${esc(loc)}` : ''}</small></div><span class="hx-next-m ${isNightT({ ...nx.sp.t, start: nx.s.start }) ? 'night' : ''}">${ic(isNightT({ ...nx.sp.t, start: nx.s.start }) ? 'moon' : 'sun')}</span></div>
     </button>` : '';
-  return `${nowCard}${tiles}${nextRow}<button class="hx-swap" data-go="schimb">${ic('swap')} Solicită schimb de tură</button>`;
+  const unreadChat = S.chatUnread || 0;
+  return `${nowCard}${tiles}${nextRow}<button class="hx-swap" data-go="schimb">${ic('swap')} Solicită schimb de tură</button><button class="hx-swap hx-chat" data-go="chat">${ic('chat')} Chat echipă${unreadChat ? `<span class="hx-chat-n">${unreadChat > 99 ? '99+' : unreadChat}</span>` : ''}</button>`;
 }
 
 /* ═════════════ CALENDAR ═════════════ */
