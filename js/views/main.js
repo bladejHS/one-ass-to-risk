@@ -1,5 +1,6 @@
 import { merged } from '../validate.js';
 import { storyRow } from './stories.js';
+import { isLeave, isFreeDay } from '../kinds.js';
 import { canonical, samePeople, samePeopleLoose } from '../people.js';
 // Acasă, Calendar, Detalii / Adăugare tură, Pontaj, Salariu, Rapoarte.
 import { S, save, typeById, durationH, audit, newId } from '../store.js';
@@ -133,7 +134,7 @@ function homeNow(tk, st, p, y, m) {
   let cur = null;
   if (st.on) cur = { k: st.key, t: st.t, title: 'Tură actuală', pill: ['live', 'Activă'] };
   else if (tT) { const sp = spanOf(tk); const done = sp && sp.e.getTime() <= now;
-    cur = { k: tk, t: tT, title: 'Tura de azi', pill: !tT.work ? ['free', ['CO', 'COS', 'CM'].includes(tT.id) ? 'Concediu' : 'Liber'] : done ? ['done', 'Încheiată'] : ['plan', 'Programată'] }; }
+    cur = { k: tk, t: tT, title: 'Tura de azi', pill: !tT.work ? ['free', isLeave(tT) ? 'Concediu' : 'Liber'] : done ? ['done', 'Încheiată'] : ['plan', 'Programată'] }; }
   const s = cur && shiftOf(cur.k);
   const nowCard = cur ? `<button class="hx-now" data-go="tura/${cur.k}" style="--c:${cur.t.color}">
       <span class="hx-now-ic">${ic(cur.t.work ? 'cal' : 'palm')}</span>
@@ -145,7 +146,7 @@ function homeNow(tk, st, p, y, m) {
   { const k = st.on ? st.key : tk; const sp = spanOf(k);
     if (sp && sp.t.work) { const len = (sp.e - sp.s) / 36e5; const done = Math.min(len, Math.max(0, (now - sp.s) / 36e5)); todayH = st.on ? done : sp.e.getTime() <= now ? dayHours(k).worked : 0; todayP = len ? Math.min(1, todayH / len) : 0; } }
   let nights = 0, freeLeft = 0;
-  for (let d = 1; d <= daysIn(y, m); d++) { const k = key(y, m, d); const t = typeById(S.shifts[k]); const sk = shiftOf(k); if (sk && isNightT({ ...sk.t, start: sk.start })) nights++; if (k >= tk && t && (t.id === 'L' || t.id === 'REC')) freeLeft++; }
+  for (let d = 1; d <= daysIn(y, m); d++) { const k = key(y, m, d); const t = typeById(S.shifts[k]); const sk = shiftOf(k); if (sk && isNightT({ ...sk.t, start: sk.start })) nights++; if (k >= tk && isFreeDay(t)) freeLeft++; }
   const barsSvg = cls => `<svg class="hx-bars ${cls}" viewBox="0 0 40 30" aria-hidden="true">${[8, 13, 18, 23, 29].map((h, i) => `<rect x="${i * 8}" y="${30 - h}" width="5" height="${h}" rx="1.5"/>`).join('')}</svg>`;
   const tile = (icon, cls, label, val, extra) => `<div class="hx-tile ${cls}"><div class="hx-tl"><span class="hx-ti">${ic(icon)}</span><span>${label}</span></div><b>${val}</b>${extra}</div>`;
   const tiles = `<div class="hx-grid">
@@ -177,7 +178,7 @@ export function viewCal() {
  * (zi / noapte / liber / concediu) with the shift code under it, the legend, then the shifts of the chosen day. */
 const CAT = { day: ['#3B82F6', 'Zi'], night: ['#8B5CF6', 'Noapte'], free: ['#22C55E', 'Liber'], leave: ['#F59E0B', 'Concediu'] };
 const catOf = k => { const s = shiftOf(k); if (!s) return null; const t = s.t;
-  if (['CO', 'COS', 'CM'].includes(t.id)) return 'leave'; if (!t.work) return 'free'; return isNightT({ ...t, start: s.start }) ? 'night' : 'day'; };
+  if (isLeave(t)) return 'leave'; if (!t.work) return 'free'; return isNightT({ ...t, start: s.start }) ? 'night' : 'day'; };
 function calMonth(y, m) {
   const lead = monIndex(new Date(y, m, 1)); const n = daysIn(y, m); const tk = todayKey(); const ym = key(y, m, 1).slice(0, 7);
   const sel = ui.sel && ui.sel.startsWith(ym) ? ui.sel : (tk.startsWith(ym) ? tk : key(y, m, 1));

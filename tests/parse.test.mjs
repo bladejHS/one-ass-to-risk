@@ -164,3 +164,17 @@ test('payslip: OCR lines → fields, CNP dropped, arithmetic fills gaps', () => 
   assert.equal(r.f.cass, 901); assert.equal(r.f.impozit, 586); assert.equal(r.f.retineri, 5); assert.equal(r.f.card, 7013);
   assert.ok(r.checks.every(c => c[1]));
 });
+
+import { baseKind, isLeave, isFreeDay } from '../js/kinds.js';
+test('day-off kinds: built-in ids and copies from a team planning (other id, same code)', () => {
+  assert.equal(baseKind({ id: 'L', code: 'L', work: false }), 'L');
+  assert.equal(baseKind({ id: 'Tx81k2', code: 'L', work: false }), 'L');
+  assert.equal(baseKind({ id: 'Tq1', code: 'cm', work: false }), 'CM');
+  assert.equal(baseKind({ id: 'Tq2', code: 'R', work: false }), 'REC');
+  assert.equal(baseKind({ id: 'S1', code: 'S1', work: true }), null);
+  assert.equal(baseKind({ id: 'Tq3', code: 'L', work: true }), null);
+  assert.equal(isLeave({ id: 'T9', code: 'CO', work: false }), true);
+  assert.equal(isFreeDay({ id: 'T9', code: 'CO', work: false }), false);
+  assert.equal(isFreeDay({ id: 'REC', code: 'R', work: false, recovery: true }), true);
+  assert.equal(baseKind(null), null);
+});

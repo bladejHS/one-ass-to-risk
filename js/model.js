@@ -1,4 +1,5 @@
 // Shift math: effective times per day (with overrides), hour splits, monthly time sheet (pontaj), forțare, recuperări.
+import { baseKind } from './kinds.js';
 import { S, typeById, mins } from './store.js';
 import { key, parseKey, daysIn, addDays } from './dates.js';
 import { splitHours, holidays, holidayName } from './hours.js';
@@ -63,9 +64,9 @@ export function pontaj(y, m) {
     const h = dayHours(k);
     if (t) r.per[t.id] = (r.per[t.id] || 0) + 1;
     if (h.work) { r.workDays++; r.shifts++; }
-    else if (t && t.id === 'CO') r.leaveDays++;
-    else if (t && t.id === 'CM') r.sickDays++;
-    else if (t && (t.recovery || t.id === 'REC')) r.recDays++;
+    else if (baseKind(t) === 'CO') r.leaveDays++;
+    else if (baseKind(t) === 'CM') r.sickDays++;
+    else if (baseKind(t) === 'REC') r.recDays++;
     else r.freeDays++;
     r.worked += h.worked; r.night += h.night; r.nightEligible += h.nightEligible; r.weekend += h.weekend; r.holiday += h.holiday; r.wh += h.wh; r.extra += h.extra; r.compensable += h.compensable;
     if (h.paid) { r.paidWeekend += h.paid.weekend; r.paidHoliday += h.paid.holiday; r.paidExtra += h.paid.extra; }
