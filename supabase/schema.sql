@@ -184,3 +184,8 @@ grant execute on function public.delete_message(uuid) to authenticated;
 grant select, insert on public.team_messages to authenticated;
 do $$ begin alter publication supabase_realtime add table public.team_messages; exception when duplicate_object then null; end $$;
 -- the "push" edge function (v5) has action 'chat': notifies the team except the author and whoever is in sleep mode
+
+-- ── stories (2026-12-07, migration team_stories): 24 h, team only, private bucket "stories" (1 MB JPEG),
+-- files readable only while the story is live; views in story_views (the author sees who watched).
+-- See the migration for the full SQL: tables stories / story_views, RPC delete_story (soft delete),
+-- storage policies stories_upload (own folder team/user/) and stories_view (live story of my team).

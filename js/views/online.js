@@ -130,6 +130,7 @@ export function bootCloud() {
     if (ev.type === 'alarm') import('./patrol.js').then(m => m.showAlarm(ev.row));
     if (ev.type === 'offer') showOffer(ev.row);
     if (ev.type === 'chat') import('./chat.js').then(m => m.onChat(ev));
+    if (ev.type === 'story') import('./stories.js').then(m => m.onStory(ev));
     if (ev.type === 'chat-sync') import('./chat.js').then(m => m.resyncChat());
     if (ev.type === 'chat-count' && ui.route === 'home') nav.refresh(0, true);
     if (ev.type === 'alarm-response' || ev.type === 'alarm' || ev.type === 'alarm-update' || ev.type === 'team' || ev.type === 'roster') import('./patrol.js').then(m => m.invalidate());

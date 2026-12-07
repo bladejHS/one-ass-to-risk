@@ -1,4 +1,5 @@
 import { merged } from '../validate.js';
+import { storyRow } from './stories.js';
 import { canonical, samePeople, samePeopleLoose } from '../people.js';
 // Acasă, Calendar, Detalii / Adăugare tură, Pontaj, Salariu, Rapoarte.
 import { S, save, typeById, durationH, audit, newId } from '../store.js';
@@ -118,6 +119,7 @@ function homeTop(n) {
       <button class="hx-bell" data-go="notificari" aria-label="Notificări">${ic('bell')}${n ? `<span class="badge">${n}</span>` : ''}</button>
       <button class="hx-av" data-go="profil" aria-label="Profil">${avatar(54)}</button>
     </div>
+    ${storyRow()}
     <div class="hx-banner">
       <div class="hx-sky" aria-hidden="true"></div>
       <div class="hx-txt"><h1>Bun venit${who ? `,<br>${who}!` : '!'}</h1><p>Servim. Protejăm. Respectăm.</p><i class="hx-tri"></i></div>

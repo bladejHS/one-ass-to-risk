@@ -269,6 +269,7 @@ export function subscribeTeam(teamId) {
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'teams', filter: `id=eq.${teamId}` }, p => emit({ type: 'team', row: p.new }))
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'alarms', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'alarm-update', row: p.new }))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'team_messages', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'chat', row: p.new, mine: p.new?.from_user === me?.id, isNew: p.eventType === 'INSERT' }))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'stories', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'story', row: p.new }))
     // messages sent while the connection was still opening (or the phone slept) are fetched again once it is live
     .subscribe(status => { if (status === 'SUBSCRIBED') emit({ type: 'chat-sync' }); });
 }
@@ -320,3 +321,30 @@ export async function chatUnread() {
   if (S.chatSeen) q = q.gt('created_at', S.chatSeen);
   const { count } = await q; S.chatUnread = count || 0; save(); emit({ type: 'chat-count' }); return S.chatUnread;
 }
+
+/* ── stories (2026-12-07, the user: "să poți pune story-uri ... ca pe Instagram, dar să nu poată fi salvat"): 24 h,
+   team only. Photos live in a private bucket: they are downloaded as bytes and drawn on a canvas, never given a URL. ── */
+export async function liveStories() {
+  const c = await client(); const prof = await myProfile(); if (!prof?.team_id || !me) return { prof, list: [], seen: [] };
+  const { data, error } = await c.from('stories').select('*').eq('team_id', prof.team_id).order('created_at', { ascending: true });
+  if (error) throw error;
+  const ids = (data || []).map(x => x.id);
+  const { data: v } = ids.length ? await c.from('story_views').select('story_id').eq('user_id', me.id).in('story_id', ids) : { data: [] };
+  return { prof, list: data || [], seen: (v || []).map(x => x.story_id) };
+}
+export async function postStory({ blob, caption, bg }) {
+  const c = await client(); const prof = await myProfile(); if (!prof?.team_id) throw new Error('Intră întâi într-o echipă');
+  let path = null;
+  if (blob) {
+    path = `${prof.team_id}/${me.id}/${crypto.randomUUID()}.jpg`;
+    const { error } = await c.storage.from('stories').upload(path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '0' });
+    if (error) throw error;
+  }
+  const { data, error } = await c.from('stories').insert({ team_id: prof.team_id, from_user: me.id, path, caption: (caption || '').trim().slice(0, 300), bg: bg || '#1452C9' }).select().single();
+  if (error) throw error;
+  return data;
+}
+export async function storyImage(path) { const c = await client(); const { data, error } = await c.storage.from('stories').download(path); if (error) throw error; return data; }
+export async function storySeen(id) { const c = await client(); if (!me) return; await c.from('story_views').upsert({ story_id: id, user_id: me.id }, { onConflict: 'story_id,user_id', ignoreDuplicates: true }); }
+export async function storyViewers(id) { const c = await client(); const { data } = await c.from('story_views').select('user_id, seen_at').eq('story_id', id).neq('user_id', me.id).order('seen_at', { ascending: false }); return data || []; }
+export async function deleteStory(id) { const c = await client(); const { error } = await c.rpc('delete_story', { sid: id }); if (error) throw error; }
