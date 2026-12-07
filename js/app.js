@@ -10,6 +10,7 @@ import { viewTeam, viewLeaves, viewRecov, viewProfile, viewSettings, viewNotifs,
 import { viewImp } from './views/import.js';
 import { viewMerits } from './views/merits.js';
 import { viewOnline, bootCloud } from './views/online.js';
+import { showWhatsNew, markWhatsNewSeen } from './views/whatsnew.js';
 import { viewPatrol, askTeamCode, showAlarm, askPhone } from './views/patrol.js';
 import { viewSwap } from './views/swap.js';
 import { viewChat } from './views/chat.js';
@@ -166,7 +167,8 @@ function splash() {
   lastRoute = parseHash().r;
   render(0);
   await sp;
-  if (!S.settings.onboarded) { await onboarding(); await register(); render(1); }
+  if (!S.settings.onboarded) { await onboarding(); await register(); markWhatsNewSeen(); render(1); }
+  else await showWhatsNew();
   banner(); bootCloud();
   askPhone().then(() => askTeamCode());
   // opened from an alarm notification
