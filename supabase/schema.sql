@@ -194,3 +194,8 @@ do $$ begin alter publication supabase_realtime add table public.team_messages; 
 -- team_messages.kind ('text' | 'alarm') + meta jsonb (alarm_id, kind, note, lat, lng, acc, going[], resolved_at).
 -- Triggers alarm_to_chat (alarms insert / resolved) and alarm_response_to_chat (who is on the way) write them;
 -- the client insert policy only allows kind = 'text' and meta is null, so an alarm card can't be faked.
+
+-- ── 2026-12-07, migration planning_to_one_and_dispatchers ──
+-- planning_offers.to_user (null = the whole team); read: to_user null, to me, or sent by me.
+-- team_dispatch (team_id pk, data jsonb {months, people: {name: {day: {c, s, e, w}}}}): read by the team,
+-- written only by teams.created_by. The push function (v6) rings only to_user when it is set.

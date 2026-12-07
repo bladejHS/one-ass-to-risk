@@ -240,7 +240,7 @@ function dayBlock(k) {
       <label class="switch-row cx-msg" title="Mesajele care apar când atingi o dată"><span><b>Mesaje</b></span><input type="checkbox" data-act="cx-msgs" ${msgOn ? 'checked' : ''}><i></i></label></div>${card}${matesHTML(k)}
     <button class="cx-add" data-act="add-shift">${ic('plus')} ${s ? 'Modifică sau adaugă tură' : 'Adaugă tură'}</button>
     <button class="cx-swaps" data-go="schimb"><span class="cx-sw-ic">${ic('users')}</span><div><b>Schimburi de ture</b><small>${inc ? `Ai ${inc} ${inc === 1 ? 'cerere' : 'cereri'} în așteptare` : 'Cere sau primește un schimb de tură'}</small></div>${ic('right')}</button>
-    ${crewHTML(k)}`;
+    ${crewHTML(k)}${dispatchHTML(k)}`;
 }
 // the messages that pop up when a date is touched (the jokes and the colleagues' lines), on/off right here
 actions['cx-msgs'] = el => { S.settings.cameoFun = el.checked; S.settings.cameos = el.checked; save(); toast(el.checked ? 'Mesajele la atingerea datei sunt pornite' : 'Mesajele la atingerea datei sunt oprite'); };
@@ -314,8 +314,23 @@ function crewHTML(k) {
       <div class="cw-people">${ps.map((p, pi) => { const sw = S.swapMarks?.[p.me ? S.cloudName : p.name]?.[k]; return `<span class="cw-p ${p.me ? 'me' : ''} ${sw ? 'sw' : ''}" style="--j:${pi}" ${sw ? `title="Schimb cu ${esc(sw)}"` : ''}>${face(p)}<b>${esc(p.me ? 'Tu' : p.name)}</b>${sw ? '<em>⇄ schimb</em>' : ''}</span>`; }).join('')}</div></div>`; }).join('');
   return `<section class="crew"><h3>${ic('users')} Cine e pe schimburi</h3>${rows || '<p class="muted small">Nimeni din planificare nu lucrează în ziua asta.</p>'}</section>`;
 }
+/** Who is dispatcher on this day (team_dispatch, uploaded by the team's creator, 2026-12-07). */
+function dispatchHTML(k) {
+  const people = S.dispatch?.people; const has = people && Object.keys(people).length;
+  const monthKnown = has && (S.dispatch.months || []).includes(k.slice(0, 7));
+  if (!monthKnown) return S.dispatchOwner ? `<section class="disp"><h3>${ic('sheet')} Dispecer</h3><p class="muted small">Nu ai încărcat încă planificarea dispecerilor pentru luna asta.</p><button class="btn ghost wide" data-act="disp-upload">${ic('up')} Încarcă planificarea dispecerilor</button></section>` : '';
+  const on = Object.entries(people).map(([name, row]) => ({ name, v: row[k] })).filter(x => x.v && x.v.w)
+    .sort((a, b) => (a.v.s || '99').localeCompare(b.v.s || '99') || a.name.localeCompare(b.name, 'ro'));
+  const ini = n => n.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  const faces = S.teamFaces || {}; const faceUrl = n => faces[n] || Object.entries(faces).find(([fn]) => samePeopleLoose(fn, n))?.[1] || '';
+  const now = Date.now();
+  const live = v => { if (!v.s || !v.e) return false; const s0 = new Date(`${k}T${v.s}:00`); let e0 = new Date(`${k}T${v.e}:00`); if (e0 <= s0) e0 = new Date(e0.getTime() + 864e5); return now >= s0 && now < e0; };
+  return `<section class="disp"><h3>${ic('sheet')} Dispecer${on.length > 1 ? 'i' : ''}${S.dispatchOwner ? `<button class="link" data-act="disp-upload">${ic('up')} Actualizează</button>` : ''}</h3>
+    ${on.length ? on.map(x => { const url = faceUrl(x.name); return `<div class="disp-p ${live(x.v) ? 'live' : ''}" data-name="${esc(x.name)}">${url ? `<img src="${esc(url)}" alt="">` : `<i>${esc(ini(x.name))}</i>`}<div><b>${esc(x.name)}</b><small>${esc(x.v.c)}${x.v.s ? ` · ${esc(x.v.s)} – ${esc(x.v.e)}` : ''}${live(x.v) ? ' · <em>acum în tură</em>' : ''}</small></div></div>`; }).join('')
+      : '<p class="muted small">Niciun dispecer în planificare în ziua asta.</p>'}</section>`;
+}
 function daySummary(k) {
-  return `<div class="day-sum-wrap">${dayCard(k)}${crewHTML(k)}</div>`;
+  return `<div class="day-sum-wrap">${dayCard(k)}${crewHTML(k)}${dispatchHTML(k)}</div>`;
 }
 function dayCard(k) {
   const s = shiftOf(k); const h = dayHours(k); const info = dayInfo(k);
@@ -339,15 +354,10 @@ function calWeek() {
 function calDay() {
   const k = ui.sel && ui.cal && ui.sel.startsWith(key(ui.cal.y, ui.cal.m, 1).slice(0, 7)) ? ui.sel : (ui.cal && !todayKey().startsWith(key(ui.cal.y, ui.cal.m, 1).slice(0, 7)) ? key(ui.cal.y, ui.cal.m, 1) : todayKey());
   return `<div class="month-nav"><button class="icon-btn" data-act="calweek" data-d="-1" aria-label="Ziua anterioară">${ic('left')}</button><div class="mn-title"><b>${esc(cap(longDate(k)))}</b><small>${relDay(k)}</small></div><button class="icon-btn" data-act="calweek" data-d="1" aria-label="Ziua următoare">${ic('right')}</button></div>
-    ${shiftCard(k)}${crewHTML(k)}<section class="card"><div class="card-head"><h2>Task-uri</h2></div>${tasksHTML(k)}</section>`;
+    ${shiftCard(k)}${crewHTML(k)}${dispatchHTML(k)}<section class="card"><div class="card-head"><h2>Task-uri</h2></div>${tasksHTML(k)}</section>`;
 }
 
-actions['cal-send'] = el => {
-  const mk = el.dataset.m; const [yy, mm] = mk.split('-').map(Number);
-  confirmSheet('Trimiți planificarea echipei?', `Colegii din echipă primesc planificarea pe ${MONTHS[mm - 1]} ${yy}, cu numele așa cum le ai tu salvate, și un mesaj pe tot ecranul.`, 'Trimite', () => {
-    import('../cloud.js').then(c => c.sendPlanning(mk)).then(() => toast('Planificarea a plecat la echipă', 'ok')).catch(e => toast(e.message || 'Nu am putut trimite', 'err'));
-  }, false);
-};
+actions['cal-send'] = el => import('./online.js').then(m => m.pickPlanningTarget(el.dataset.m));
 actions['cal-refresh'] = el => {
   el.classList.add('spin-on');
   import('../cloud.js').then(c => c.refreshPlanning()).then(r => {

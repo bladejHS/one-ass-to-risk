@@ -42,7 +42,8 @@ function monthPicker(I) {
 }
 function viewImp() {
   const I = imp();
-  const tabs = [['photo', 'camera', 'Poză'], ['file', 'file', 'Excel'], ['text', 'text', 'Text'], ['rot', 'loop', 'Rotație']];
+  const tabs = [['photo', 'camera', 'Poză'], ['file', 'file', 'Excel'], ['text', 'text', 'Text'], ['rot', 'loop', 'Rotație']].filter(t => !I.disp || t[0] !== 'rot');
+  if (I.disp && I.tab === 'rot') I.tab = 'photo';
   let body = '';
   if (I.tab === 'photo') {
     body = `<label class="drop ${I.thumb ? 'has-img' : ''}">
@@ -78,8 +79,9 @@ function viewImp() {
       </div>
       <button class="btn primary wide" data-act="rot-go" ${R.pat.length ? '' : 'disabled'}>${ic('loop')} Generează</button>`;
   }
-  return `${pageHead('Încarcă planificarea', 'Poză, Excel, text sau rotație')}
-  <div class="seg seg4">${tabs.map(([v, i, l]) => `<button class="${I.tab === v ? 'on' : ''}" data-act="imp-tab" data-v="${v}">${ic(i)} ${l}</button>`).join('')}</div>
+  return `${I.disp ? `${pageHead('Planificarea dispecerilor', 'O încarci tu, o vede toată echipa în calendar')}
+    <div class="block disp-note">${ic('info')}<span>Încarci tabelul cu dispecerii, la fel ca o planificare obișnuită. Toți colegii văd în calendar cine e dispecer în fiecare tură.</span><button class="link" data-act="disp-cancel">Renunță</button></div>` : pageHead('Încarcă planificarea', 'Poză, Excel, text sau rotație')}
+  <div class="seg ${I.disp ? 'seg3' : 'seg4'}">${tabs.map(([v, i, l]) => `<button class="${I.tab === v ? 'on' : ''}" data-act="imp-tab" data-v="${v}">${ic(i)} ${l}</button>`).join('')}</div>
   ${I.tab !== 'rot' ? `<div class="mp-row"><span class="muted small">Luna planificării</span>${monthPicker(I)}</div>` : ''}
   <section class="block">${body}</section>
   <div id="preview">${I.tab !== 'rot' ? previewHTML() : ''}</div>`;
@@ -152,6 +154,7 @@ const titleCase = s => s.toLowerCase().replace(/(^|[\s-])([a-zăâîșț])/g, (m
 function previewHTML() {
   const I = imp(); const R = I.res;
   if (!R) return '';
+  if (I.disp) return dispPreview(I, R);
   if (!R.candidates.length) return `<div class="block warn">Nu am găsit ture în ce ai încărcat. ${I.thumb ? 'Încearcă o poză mai apropiată și dreaptă, doar cu tabelul, cu lumină bună.' : 'Verifică luna sau trimite-mi un exemplu de planificare și adaptez citirea.'}</div>`;
   const multi = R.candidates.length > 1;
   const names = multi ? `<section class="block names">
@@ -299,7 +302,7 @@ function applyImport() {
   delete S.nameReview; delete S.readChecks;
   save();
   // the team gets the whole planning, so colleagues don't have to import it
-  try { if (localStorage.getItem('ws:team')) { const meC = R.candidates[I.me]; if (meC) S.cloudName ||= prettyName(meC.label); const mk = [...months].sort()[0]; setTimeout(() => confirmSheet('Trimiți planificarea și colegilor?', 'Colegii din echipă o primesc cu numele așa cum le ai tu salvate, și apare la ei un mesaj pe tot ecranul.', 'Trimite echipei', () => import('../cloud.js').then(c => c.client().then(() => c.sendPlanning(mk))).then(() => toast('Planificarea a plecat la echipă', 'ok')).catch(e => toast(e.message, 'err')), false), 900); } } catch { /* */ }
+  try { if (localStorage.getItem('ws:team')) { const meC = R.candidates[I.me]; if (meC) S.cloudName ||= prettyName(meC.label); const mk = [...months].sort()[0]; setTimeout(() => import('./online.js').then(m => m.pickPlanningTarget(mk)), 900); } } catch { /* */ }
   const nCrew = Object.keys(crew).length;
   toast(`Gata — ${n} zile${nCrew ? ` · colegi în ${nCrew} ture` : ''}`);
   nav.go('cal');
@@ -426,4 +429,44 @@ document.addEventListener('input', e => {
   if (e.target.dataset.name) { const prevMe = I.me; I.qMe = e.target.value; pickNames(); if (I.me !== prevMe) I.over = {}; updateNames(); }
   if (e.target.id === 'imp-text') I.text = e.target.value;
 });
+
+/* ── dispatchers' planning (2026-12-07): the team's creator reads the dispatchers' table like any planning and
+   publishes it for everyone (cloud.pushDispatch). Each cell keeps its code and hours, so colleagues see who is on
+   duty without having these shift types themselves. ── */
+function dispCell(e) {
+  const r = e.r; if (!r || r.unread) return null;
+  if (!r.unknown) { const t = typeById(r.id); return t ? { c: t.code, s: t.start || '', e: t.end || '', w: !!t.work } : null; }
+  const sg = r.suggest || {}; return { c: sg.code || r.raw, s: sg.start || '', e: sg.end || '', w: sg.work !== false };
+}
+function dispPeople(R) {
+  const people = {};
+  for (const cand of R.candidates) {
+    if (!isPerson(cand.label)) continue;
+    const row = {}; for (const e of resolveEntries(cand)) { const v = dispCell(e); if (v) row[e.key] = v; }
+    if (Object.keys(row).length) people[prettyName(cand.label)] = row;
+  }
+  return people;
+}
+function dispPreview(I, R) {
+  if (!R.candidates.length) return `<div class="block warn">Nu am găsit dispeceri în ce ai încărcat. Încearcă o poză mai apropiată, doar cu tabelul.</div>`;
+  const people = dispPeople(R); const names = Object.keys(people).sort((a, b) => a.localeCompare(b, 'ro'));
+  if (!names.length) return `<div class="block warn">Am găsit rânduri, dar niciun nume de dispecer. Verifică poza sau luna.</div>`;
+  return `<section class="block"><div class="block-head"><h2>Dispecerii găsiți</h2><span class="tag">${names.length}</span></div>
+    ${names.map(n => { const row = people[n]; const work = Object.values(row).filter(v => v.w).length; const codes = [...new Set(Object.values(row).filter(v => v.w).map(v => v.c))].slice(0, 5);
+      return `<div class="il-row"><span>${esc(n)}</span><b class="muted small">${work} ture${codes.length ? ` · ${esc(codes.join(', '))}` : ''}</b></div>`; }).join('')}
+    <button class="btn primary wide" data-act="disp-apply">${ic('up')} Publică pentru toată echipa</button></section>`;
+}
+actions['disp-upload'] = () => { ui.imp = null; imp().disp = true; nav.go('import'); };
+actions['disp-cancel'] = () => { ui.imp = null; nav.go('colegi'); };
+actions['disp-apply'] = el => {
+  const I = imp(); const R = I.res; if (!R) return;
+  const people = dispPeople(R); const months = [...new Set(Object.values(people).flatMap(r => Object.keys(r).map(k => k.slice(0, 7))))];
+  el.disabled = true;
+  import('../cloud.js').then(c => c.pushDispatch(people, months)).then(() => {
+    toast(`Planificarea dispecerilor e la toată echipa (${Object.keys(people).length} dispeceri)`, 'ok');
+    const [y, m] = (months.sort()[0] || key(I.y, I.m, 1).slice(0, 7)).split('-').map(Number);
+    ui.imp = null; ui.cal = { y, m: m - 1 }; nav.go('cal');
+  }).catch(e => { el.disabled = false; toast(e.message || 'Nu am putut publica', 'err'); });
+};
+
 export { viewImp };

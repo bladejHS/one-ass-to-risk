@@ -270,19 +270,20 @@ export function subscribeTeam(teamId) {
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'alarms', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'alarm-update', row: p.new }))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'team_messages', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'chat', row: p.new, mine: p.new?.from_user === me?.id, isNew: p.eventType === 'INSERT' }))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'stories', filter: `team_id=eq.${teamId}` }, p => emit({ type: 'story', row: p.new }))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'team_dispatch', filter: `team_id=eq.${teamId}` }, () => { pullDispatch().catch(() => {}); })
     // messages sent while the connection was still opening (or the phone slept) are fetched again once it is live
     .subscribe(status => { if (status === 'SUBSCRIBED') emit({ type: 'chat-sync' }); });
 }
-export async function startTeam() { const prof = await myProfile(); if (prof?.team_id) { subscribeTeam(prof.team_id); chatUnread().catch(() => {}); if (!S.cloudRosterAt) await pullTeamRoster().catch(() => {}); resumeLocation(); team().catch(() => {}); pendingOffer().catch(() => {}); } return prof; }
+export async function startTeam() { const prof = await myProfile(); if (prof?.team_id) { subscribeTeam(prof.team_id); chatUnread().catch(() => {}); pullDispatch().catch(() => {}); if (!S.cloudRosterAt) await pullTeamRoster().catch(() => {}); resumeLocation(); team().catch(() => {}); pendingOffer().catch(() => {}); } return prof; }
 /** The button "Actualizează planificarea": fetch the team planning again, whatever the last sync was. */
 export async function refreshPlanning() { await client(); if (!me) return { team: false }; const prof = await myProfile(); if (!prof?.team_id) return { team: false }; S.cloudRosterAt = null; const changed = await pullTeamRoster(); await team().catch(() => {}); await syncUp().catch(() => {}); return { team: true, changed }; }
 
 /* ── planning offers (2026-12-04): one colleague sends the planning; the others get a full-screen message ── */
-export async function sendPlanning(month) {
+export async function sendPlanning(month, toUser = null) {
   const c = await client(); if (!me) throw new Error('Intră întâi în echipă'); const prof = await myProfile(); if (!prof?.team_id) throw new Error('Intră întâi în echipă');
   await pushTeamRoster(S.cloudName || prof.roster_name || '');
   const from = [S.profile?.prenume, S.profile?.nume].filter(Boolean).join(' ').trim() || prof.display_name || 'Un coleg';
-  const { data, error } = await c.from('planning_offers').insert({ team_id: prof.team_id, from_user: me.id, from_name: from, month }).select().single();
+  const { data, error } = await c.from('planning_offers').insert({ team_id: prof.team_id, from_user: me.id, from_name: from, month, to_user: toUser || null }).select().single();
   if (error) throw error;
   S.offersSeen = [...(S.offersSeen || []), data.id]; save();
   try { await c.functions.invoke('push', { body: { action: 'offer', offer_id: data.id } }); } catch { /* the in-app message still shows */ }
@@ -348,3 +349,29 @@ export async function storyImage(path) { const c = await client(); const { data,
 export async function storySeen(id) { const c = await client(); if (!me) return; await c.from('story_views').upsert({ story_id: id, user_id: me.id }, { onConflict: 'story_id,user_id', ignoreDuplicates: true }); }
 export async function storyViewers(id) { const c = await client(); const { data } = await c.from('story_views').select('user_id, seen_at').eq('story_id', id).neq('user_id', me.id).order('seen_at', { ascending: false }); return data || []; }
 export async function deleteStory(id) { const c = await client(); const { error } = await c.rpc('delete_story', { sid: id }); if (error) throw error; }
+
+/* ── dispatchers' planning (2026-12-07, the user: "în calendar și cine e dispecer, iar cel care a creat echipa să
+   încarce planificarea dispecerilor pentru toată lumea"). One table per team (team_dispatch): everyone reads it,
+   only the team's creator writes it. data = { months: ['2026-12'], people: { name: { 'YYYY-MM-DD': {c, s, e, w} } } } ── */
+export async function isTeamOwner() { const prof = await myProfile(); return !!prof?.team_id && prof.team?.created_by === me?.id; }
+export async function pullDispatch() {
+  const c = await client(); if (!me) return false; const prof = await myProfile(); if (!prof?.team_id) { if (S.dispatch) { S.dispatch = null; save(); } return false; }
+  const { data } = await c.from('team_dispatch').select('data, updated_at').eq('team_id', prof.team_id).maybeSingle();
+  if ((data?.updated_at || null) === (S.dispatchAt || null)) return false;
+  S.dispatch = data?.data || null; S.dispatchAt = data?.updated_at || null; S.dispatchOwner = prof.team?.created_by === me.id; save();
+  emit({ type: 'dispatch' }); return true;
+}
+export async function pushDispatch(people, months) {
+  const c = await client(); if (!me) throw new Error('Intră întâi în echipă'); const prof = await myProfile();
+  if (!prof?.team_id) throw new Error('Intră întâi în echipă');
+  if (prof.team?.created_by !== me.id) throw new Error('Doar cel care a creat echipa încarcă planificarea dispecerilor');
+  const { data: cur } = await c.from('team_dispatch').select('data').eq('team_id', prof.team_id).maybeSingle();
+  // a new upload replaces its own months and keeps the others
+  const merged = {}; const mset = new Set(months);
+  for (const [nm, row] of Object.entries(cur?.data?.people || {})) for (const [k, v] of Object.entries(row)) if (!mset.has(k.slice(0, 7))) (merged[nm] ||= {})[k] = v;
+  for (const [nm, row] of Object.entries(people)) for (const [k, v] of Object.entries(row)) (merged[nm] ||= {})[k] = v;
+  const data = { people: merged, months: [...new Set([...(cur?.data?.months || []), ...months])].sort() };
+  const { error } = await c.from('team_dispatch').upsert({ team_id: prof.team_id, data, updated_by: me.id, updated_at: new Date().toISOString() });
+  if (error) throw error;
+  S.dispatchAt = null; await pullDispatch(); return true;
+}

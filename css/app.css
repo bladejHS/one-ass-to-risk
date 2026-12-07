@@ -1082,3 +1082,34 @@ body.ch-shield #ch-list, body.ch-shield .ch-head { filter: blur(16px); }
 .ch-al-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--text2); }
 .ch-al-foot .ok { color: #34D399; font-weight: 700; }
 .ch-al-go { border: 0; border-radius: 12px; padding: 8px 12px; background: #EF4444; color: #fff; font-weight: 800; font-size: 13px; }
+
+/* ── Trimite planificarea: alegi colegul (2026-12-07) ── */
+.pp-list { display: grid; gap: 8px; }
+.pp-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text); text-align: left; }
+.pp-row div { flex: 1; display: grid; } .pp-row b { font-size: 15px; } .pp-row small { font-size: 12.5px; color: var(--text2); }
+.pp-row.on { border-color: #2F7BFF; background: rgba(47, 123, 255, .12); }
+.pp-all { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(150deg, #3B86FF, #0E52C4); color: #fff; }
+.pp-dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--text3); flex: none; }
+.pp-row.on .pp-dot { border-color: #2F7BFF; background: radial-gradient(circle, #2F7BFF 45%, transparent 50%); }
+.pp-go { margin-top: 6px; }
+
+/* ── Dispecer în calendar (2026-12-07) ── */
+.disp { margin-top: 12px; padding: 14px; border-radius: var(--r-m); background: var(--surface); border: 1px solid rgba(168, 85, 247, .35); box-shadow: var(--shadow); }
+.disp h3 { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; font-size: 14.5px; font-weight: 800; } .disp h3 .ic { width: 17px; height: 17px; color: #C084FC; }
+.disp h3 .link { margin-left: auto; font-size: 12.5px; }
+.disp-p { display: flex; align-items: center; gap: 10px; padding: 8px 0; } .disp-p + .disp-p { border-top: 1px solid var(--border); }
+.disp-p img, .disp-p > i { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; display: grid; place-items: center; font-style: normal; font-weight: 800; color: #fff; background: linear-gradient(150deg, #A855F7, #6D28D9); }
+.disp-p div { display: grid; } .disp-p b { font-size: 15px; } .disp-p small { font-size: 12.5px; color: var(--text2); font-weight: 700; }
+.disp-p em { color: #6EE7B7; font-style: normal; } .disp-p.live img, .disp-p.live > i { box-shadow: 0 0 0 3px #10B981; }
+.disp-note { display: flex; align-items: center; gap: 10px; font-size: 13px; } .disp-note .ic { width: 20px; height: 20px; color: #C084FC; flex: none; } .disp-note span { flex: 1; }
+.ol-disp { margin-bottom: 10px; }
+
+/* ── Poza colegului, mare (2026-12-07) ── */
+.ol-av, .cw-p img, .ch-face img, .disp-p img, .pp-row img { cursor: zoom-in; }
+.photo-big { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 24px; background: rgba(3, 6, 12, .88); backdrop-filter: blur(10px); opacity: 0; transition: opacity .22s; }
+.photo-big.in { opacity: 1; }
+.photo-big figure { margin: 0; display: grid; justify-items: center; gap: 14px; transform: scale(.92); transition: transform .25s cubic-bezier(.2, .9, .3, 1.2); }
+.photo-big.in figure { transform: none; }
+.photo-big img { width: min(84vw, 420px); height: min(84vw, 420px); border-radius: 50%; object-fit: cover; box-shadow: 0 20px 60px -10px rgba(0, 0, 0, .7), 0 0 0 4px rgba(255, 255, 255, .12); -webkit-user-drag: none; }
+.photo-big figcaption { font-size: 20px; font-weight: 800; color: #fff; text-align: center; }
+.pb-x { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; font-size: 20px; }

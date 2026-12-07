@@ -43,6 +43,7 @@ export function viewOnline() {
       ${m.me ? '' : `<button class="icon-btn" data-act="ol-new" data-id="${m.id}" aria-label="Cere schimb cu ${esc(m.display_name)}">${ic('swap')}</button>`}${!m.me && cache.prof.team?.created_by === u.id ? `<button class="icon-btn subtle" data-act="ol-kick" data-id="${m.id}" data-n="${esc(m.display_name)}" aria-label="Scoate din echipă">${ic('trash')}</button>` : ''}</div>`).join('');
   return `${head}
     <section class="ol-team"><button class="ol-tname" data-act="ol-rename" data-v="${esc(cache.prof.team?.name || '')}"><small>Echipa ${ic('pencil')}</small><b>${esc(cache.prof.team?.name || '')}</b></button><button class="ol-code" data-act="ol-code" data-code="${esc(cache.prof.team?.code || '')}">${ic('users')} Cod: <b>${esc(cache.prof.team?.code || '')}</b></button></section>
+    ${cache.prof.team?.created_by === u.id ? `<button class="btn ghost wide ol-disp" data-act="disp-upload">${ic('sheet')} Încarcă planificarea dispecerilor (pentru toată echipa)</button>` : ''}
     <button class="btn primary wide ol-share" data-act="ol-code" data-code="${esc(cache.prof.team?.code || '')}">${ic('up')} Trimite codul colegilor</button>
     ${inc.length ? `<section class="card"><div class="card-head"><h2>Cereri primite</h2><span class="badge-n">${inc.length}</span></div>${inc.map(r => reqRow(r, 'in')).join('')}</section>` : ''}
     ${out.length ? `<section class="card"><div class="card-head"><h2>Cererile tale</h2></div>${out.map(r => reqRow(r, 'out')).join('')}</section>` : ''}
@@ -131,6 +132,7 @@ export function bootCloud() {
     if (ev.type === 'offer') showOffer(ev.row);
     if (ev.type === 'chat') import('./chat.js').then(m => m.onChat(ev));
     if (ev.type === 'story') import('./stories.js').then(m => m.onStory(ev));
+    if (ev.type === 'dispatch' && (ui.route === 'cal' || ui.route === 'home' || ui.route.startsWith('tura'))) nav.refresh(0, true);
     if (ev.type === 'chat-sync') import('./chat.js').then(m => m.resyncChat());
     if (ev.type === 'chat-count' && ui.route === 'home') nav.refresh(0, true);
     if (ev.type === 'alarm-response' || ev.type === 'alarm' || ev.type === 'alarm-update' || ev.type === 'team' || ev.type === 'roster') import('./patrol.js').then(m => m.invalidate());
@@ -153,7 +155,7 @@ export function showOffer(o) {
   const [y, m] = o.month.split('-').map(Number);
   const el = document.createElement('div'); el.className = 'offer-screen'; el.setAttribute('role', 'dialog');
   el.innerHTML = `<div class="of-body"><div class="of-ic">${ic('cal')}</div>
-    <p class="of-msg"><b>${esc(o.from_name || 'Un coleg')}</b> vrea să îți trimită planificarea pe luna <b>${MONTHS_RO[m - 1]}${y !== new Date().getFullYear() ? ` ${y}` : ''}</b>, serviciu ușor!</p>
+    <p class="of-msg"><b>${esc(o.from_name || 'Un coleg')}</b> vrea să îți trimită ${o.to_user ? '<u>doar ție</u> ' : ''}planificarea pe luna <b>${MONTHS_RO[m - 1]}${y !== new Date().getFullYear() ? ` ${y}` : ''}</b>, serviciu ușor!</p>
     <button class="btn primary wide of-yes" data-of="yes">${ic('check')} Primește planificarea</button>
     <button class="btn ghost wide of-no" data-of="no">Nu acum</button></div>`;
   document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('in'));
@@ -164,3 +166,48 @@ export function showOffer(o) {
     cloud.acceptOffer(o).then(() => { close(); toast('Planificarea e în calendarul tău. Serviciu ușor!', 'ok'); nav.go('cal'); nav.refresh(0, true); }).catch(err => { b.disabled = false; toast(err.message || 'Nu am putut încărca', 'err'); });
   });
 }
+
+/* ── whom to send the planning to (2026-12-07, the user: "să o pot trimite către un coleg pe care îl selectez din
+   colegii online sau către toți colegii") ── */
+const MONTHS_LONG = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
+export async function pickPlanningTarget(month) {
+  let members = [];
+  try { await cloud.client(); members = (await cloud.team()).members.filter(m => !m.me); }
+  catch (e) { toast(e.message || 'Nu m-am putut conecta', 'err'); return; }
+  if (!members.length) { toast('Încă nu ai colegi în echipă. Trimite-le codul echipei.', 'err'); return; }
+  const [y, m] = month.split('-').map(Number);
+  const pick = { to: null };
+  const render = () => `<div class="sheet-head"><div><h3>Trimite planificarea</h3><p class="muted small">Luna ${MONTHS_LONG[m - 1]} ${y}, cu numele așa cum le ai tu salvate.</p></div><button class="icon-btn" data-act="close" aria-label="Închide">✕</button></div>
+    <div class="sheet-body pp-list">
+      <button class="pp-row ${pick.to === null ? 'on' : ''}" data-pp=""><span class="pp-all">${ic('users')}</span><div><b>Toți colegii</b><small>${members.length} ${members.length === 1 ? 'coleg' : 'colegi'} din echipă</small></div><i class="pp-dot"></i></button>
+      ${members.map(mb => `<button class="pp-row ${pick.to === mb.id ? 'on' : ''}" data-pp="${esc(mb.id)}">${face(mb, 40)}<div><b>${esc(mb.display_name)}</b><small>${esc(mb.grade || 'Coleg din echipă')}${mb.sleeping ? ' · pe Somn' : ''}</small></div><i class="pp-dot"></i></button>`).join('')}
+      <button class="btn primary wide pp-go" data-pp-go>${ic('up')} ${pick.to === null ? 'Trimite tuturor' : `Trimite lui ${esc((members.find(x => x.id === pick.to)?.display_name || 'coleg').split(/\s+/)[0])}`}</button>
+    </div>`;
+  openSheet(render, sheet => sheet.addEventListener('click', e => {
+    const row = e.target.closest('[data-pp]');
+    if (row) { pick.to = row.dataset.pp || null; const inner = sheet.querySelector('.sheet-inner'); if (inner) inner.innerHTML = render(); return; }
+    const go = e.target.closest('[data-pp-go]'); if (!go || go.disabled) return;
+    go.disabled = true;
+    cloud.sendPlanning(month, pick.to).then(() => {
+      closeSheet();
+      const nm = pick.to ? members.find(x => x.id === pick.to)?.display_name : '';
+      toast(nm ? `Planificarea a plecat la ${nm}` : 'Planificarea a plecat la toată echipa', 'ok'); haptic(10);
+    }).catch(err => { go.disabled = false; toast(err.message || 'Nu am putut trimite', 'err'); });
+  }));
+}
+
+/* ── a colleague's photo, big (2026-12-07, the user: "când dai click pe poza unui coleg să o deschidă în mărime
+   mare"). One listener for every place a colleague's face appears. ── */
+const FACE_SEL = '.ol-av, .cw-p img, .ch-face img, .pp-row img, .olr-top img, .pt-row img, .disp-p img';
+document.addEventListener('click', e => {
+  const img = e.target.closest?.(FACE_SEL); if (!img || img.tagName !== 'IMG' || !img.getAttribute('src')) return;
+  if (e.target.closest('.sheet') && !e.target.closest('.pp-row')) return;
+  e.preventDefault(); e.stopPropagation();
+  const name = img.closest('[data-name]')?.dataset.name || img.closest('.cw-p')?.querySelector('b')?.textContent || img.closest('.ol-mem, .ch-msg, .pp-row, .disp-p')?.querySelector('b')?.textContent || '';
+  const box = document.createElement('div'); box.className = 'photo-big'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Poza colegului');
+  box.innerHTML = `<button class="pb-x" aria-label="Închide">✕</button><figure><img src="${esc(img.getAttribute('src'))}" alt="" draggable="false">${name ? `<figcaption>${esc(name)}</figcaption>` : ''}</figure>`;
+  document.body.appendChild(box); requestAnimationFrame(() => box.classList.add('in'));
+  const close = () => { box.classList.remove('in'); setTimeout(() => box.remove(), 250); document.removeEventListener('keydown', esc_); };
+  const esc_ = ev => { if (ev.key === 'Escape') close(); };
+  box.addEventListener('click', close); document.addEventListener('keydown', esc_);
+}, true);
