@@ -67,7 +67,7 @@ export function viewHome() {
   const n = unread();
   void hello; void role; void stats;
   void n; void homeTop; void homeNow;
-  return `${homeHub(tk, storyRow(), carSVG())}
+  return `${homeHub(tk, storyRow())}
     <div class="home-body hx-body">
       ${any ? '' : next}
       ${any ? `<button class="hx-swap hx-chat" data-go="chat">${ic('chat')} Chat echipă${S.chatUnread ? `<span class="hx-chat-n">${S.chatUnread > 99 ? '99+' : S.chatUnread}</span>` : ''}</button>` : ''}

@@ -49,7 +49,7 @@ const face = (url, name, cls = '') => url ? `<img class="du-av ${cls}" src="${es
 const placeOf = () => S.profile.subunitate || S.profile.structura || S.profile.inspectorat || '';
 
 /* ═════════════ ACASĂ ═════════════ */
-export function homeHub(tk, storyRow, car = '') {
+export function homeHub(tk, storyRow) {
   const st = status(); const n = unread(); const pr = S.profile;
   const nm = pr.nume ? cap(pr.nume.toLowerCase()) : (pr.prenume || '');
   const who = nm ? `${esc(pr.grad ? cap(pr.grad) : 'Agent')} ${esc(nm)}!` : '';
@@ -70,21 +70,21 @@ export function homeHub(tk, storyRow, car = '') {
   const tiles = `<div class="ph-tiles">${[['cal', 'cal', 'Planificare ture'], ['salariu', 'wallet', 'Salariu & Venituri'], ['rapoarte', 'chart', 'Rapoarte & Statistici'], ['setari', 'gear', 'Setări']]
     .map(([r, i, l], j) => `<button class="ph-tile" data-go="${r}" style="--i:${j}"><span>${ic(i)}</span><b>${l}</b></button>`).join('')}</div>`;
   return `<section class="ph-hero">
-      <div class="ph-sky" aria-hidden="true"></div><div class="ph-beams" aria-hidden="true"><i class="b"></i><i class="r"></i></div>${car}
-      <div class="ph-top"><span class="ph-logo">${mark('m-hx')}</span><div class="ph-brand"><b>WorkShift</b><span>Turele tale, mereu sub control!</span></div>
+      <div class="ph-photo" aria-hidden="true"></div>
+      <div class="ph-top"><span class="ph-logo">${mark('m-hx')}</span><div class="ph-brand"><b>WorkShift</b><span>Profesionalism. Integritate. Siguranță.</span></div>
         <button class="ph-bell" data-go="notificari" aria-label="Notificări">${ic('bell')}${n ? `<span class="badge">${n > 9 ? '9+' : n}</span>` : ''}</button>
-        <button class="ph-me" data-go="profil" aria-label="Profil">${avatar(48)}</button></div>
-      <div class="ph-hello"><span>Bine ai revenit${who ? ',' : '!'}</span>${who ? `<h1>${who}</h1>` : ''}<p>„Servim. Protejăm. Respectăm.”</p></div>
+        <button class="ph-me" data-go="profil" aria-label="Profil">${avatar(40)}</button></div>
+      <div class="ph-hello"><span>Bine ai revenit${who ? ',' : '!'}</span>${who ? `<h1>${who}</h1>` : ''}<p>„Împreună pentru o societate mai sigură.”</p></div>
     </section>
     ${storyRow}
     <div class="ph-body">
       ${plan}${tiles}
       ${opStatus(st, tk)}
       ${salaryCard(y, m)}
-      <button class="ph-alarm" data-go="patrula"><span class="ph-siren" aria-hidden="true"><i></i></span><span class="ph-al-t"><b>ALARMĂ</b><small>Cere sprijin de la echipă</small></span><span class="ph-al-b">Activează alarma ${ic('right')}</span></button>
-      <div class="ph-sec"><h2>${ic('info')} Informații utile</h2><button class="link" data-go="notificari">Vezi toate ${ic('right')}</button></div>
-      <div class="ph-tiles small">${[['legis', 'calc', 'Legislație'], ['schimb', 'swap', 'Schimb de tură'], ['colegi', 'users', 'Contacte'], ['notificari', 'bell', 'Anunțuri']]
-        .map(([r, i, l], j) => `<button class="ph-tile" ${r === 'legis' ? 'data-act="ph-legis"' : `data-go="${r}"`} style="--i:${j + 4}"><span>${ic(i)}</span><b>${l}</b></button>`).join('')}</div>
+      <button class="ph-alarm" data-go="patrula"><span class="ph-siren" aria-hidden="true"><i></i></span><span class="ph-al-t"><b>ALARMĂ</b><small>Solicită imediat sprijin!</small></span><span class="ph-al-b">Activează Alarma ${ic('right')}</span></button>
+      <div class="ph-sec"><h2>${ic('bulb')} Informații Utile</h2><button class="link" data-go="notificari">Vezi toate <span class="arr">→</span></button></div>
+      <div class="ph-tiles small">${[['ph-legis', 'scale', 'Legislație'], ['ph-proc', 'file', 'Proceduri'], ['colegi', 'phone', 'Contacte'], ['notificari', 'info', 'Anunțuri']]
+        .map(([r, i, l], j) => `<button class="ph-tile" ${r.startsWith('ph-') ? `data-act="${r}"` : `data-go="${r}"`} style="--i:${j + 4}"><span>${ic(i)}</span><b>${l}</b></button>`).join('')}</div>
     </div>`;
 }
 /** "Status operativ": on duty / next shift, and how many people from the planning are working right now. */
@@ -97,23 +97,34 @@ function opStatus(st, tk) {
     if (now >= a && now < b) { onNow++; break; }
   }
   const sleeping = !!S.settings.sleeping;
-  const [cls, title, sub] = st.on ? ['on', 'În serviciu', `Tura se termină la ${hm(st.e)} · mai ai ${dur(st.e - now)}`]
-    : st.next ? ['off', 'Liber', `Următoarea tură: ${relDay(st.next.key)} la ${hm(st.next.s)}`] : ['off', 'Liber', 'Nicio tură în planificare'];
-  return `<div class="ph-sec"><h2><i class="ph-dot ${cls}"></i> Status operativ</h2>${st.on ? '<span class="ph-live"><i></i>Live</span>' : ''}</div>
-    <button class="ph-status ${cls}" data-go="patrula"><span class="ph-shield">${ic(st.on ? 'check' : 'moon')}</span><span class="ph-st-t"><b>${title}${sleeping ? ' · somn' : ''}</b><small>${esc(sub)}</small></span>
-      <span class="ph-st-r">${ic('users')}<small>În tură acum<b>${onNow}</b></small></span></button>`;
+  const [cls, title, sub] = st.on ? ['on', 'Disponibil pentru misiuni', `Statut actual: Activ · până la ${hm(st.e)}`]
+    : st.next ? ['off', 'Liber', `Statut actual: Liber · tura ${relDay(st.next.key).toLowerCase()} la ${hm(st.next.s)}`] : ['off', 'Liber', 'Statut actual: Liber'];
+  return `<div class="ph-sec"><h2><i class="ph-dot ${cls}"></i> Status Operativ</h2>${st.on ? `<span class="ph-live">Live <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></span>` : ''}</div>
+    <button class="ph-status ${cls}" data-go="patrula"><span class="ph-shield"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sh" d="M12 2.5 20 5.5v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6Z"/>${st.on ? '<path class="ck" d="m8 12 3 3 5-6"/>' : '<path class="ck" d="M9 12h6"/>'}</svg></span><span class="ph-st-t"><b>${title}${sleeping ? ' · somn' : ''}</b><small>${esc(sub)}</small></span>
+      <span class="ph-st-r">${ic('users')}<small>Echipaj<br>disponibil: ${onNow}</small></span></button>`;
 }
 function salaryCard(y, m) {
   const c = calc(y, m); const pm = shiftMonth(y, m, -1); const p = calc(pm.y, pm.m);
   const last = Object.keys(S.payslips || {}).sort().pop();
   const ch = c.hasProfile && p.hasProfile && p.card ? (c.card - p.card) / p.card * 100 : null;
-  const right = last ? (() => { const [ly, lm] = last.split('-').map(Number); return `<span class="ph-sal-r"><small>Ultimul fluturaș</small><b>${cap(MONTHS[lm - 1])} ${ly}</b><em>${ic('check')} Scanat</em></span>`; })()
-    : '<span class="ph-sal-r"><small>Fluturaș</small><b>Nescanat</b><em class="no">Scanează-l</em></span>';
-  return `<div class="ph-sec"><h2>${ic('wallet')} Situație salarială</h2></div>
-    <button class="ph-sal" data-go="salariu"><span class="ph-sal-l"><small>Îți intră în cont pentru ${MONTHS[m]}</small>${c.hasProfile ? `<b><span data-count="${c.card}" data-fmt="lei">0</span> lei</b>` : '<b class="no">—</b>'}
-      ${ch != null ? `<em class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '↑ +' : '↓ '}${ch.toFixed(0)}% față de luna trecută</em>` : `<em>${c.hasProfile ? 'estimare din turele lunii' : 'scanează un fluturaș pentru estimare'}</em>`}</span>
+  const right = last ? (() => { const [ly, lm] = last.split('-').map(Number); return `<span class="ph-sal-r"><small>Ultima plată</small><b>${cap(MONTHS[lm - 1])} ${ly}</b><em>${ic('check')} Finalizată</em></span>`; })()
+    : '<span class="ph-sal-r"><small>Ultima plată</small><b>—</b><em class="no">Scanează fluturașul</em></span>';
+  return `<div class="ph-sec"><h2><span class="ph-coins" aria-hidden="true"><i></i><i></i><i></i></span> Situație Salarială</h2></div>
+    <button class="ph-sal" data-go="salariu"><span class="ph-sal-l"><small>Salariu luna curentă</small>${c.hasProfile ? `<b><span data-count="${c.card}" data-fmt="lei">0</span> lei</b>` : '<b class="no">—</b>'}
+      ${ch != null ? `<em class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '↑ +' : '↓ '}${ch.toFixed(0)}% față de luna trecută</em>` : `<em>${c.hasProfile ? 'estimare din turele lunii' : 'fără fluturaș scanat'}</em>`}</span>
       ${right}${ic('right')}</button>`;
 }
+actions['ph-proc'] = () => {
+  const steps = [
+    ['alert', 'Alarmă', 'Patrula → ții apăsat butonul 1 secundă. Colegii din tură primesc notificare, harta și Waze.'],
+    ['swap', 'Schimb de tură', 'Alegi ziua, alegi colegul, trimiți. Programul se schimbă doar după ce colegul acceptă.'],
+    ['camera', 'Planificarea nouă', 'Acasă → Încarcă: poză, Excel sau text. Se înlocuiește doar luna încărcată.'],
+    ['clock', 'Ore peste program', 'În tură: „Am stat peste program”. Orele intră în pontaj și la recuperări (90 de zile).'],
+    ['wallet', 'Fluturașul', 'Salariu → Scanează fluturașul. Suma estimată se calibrează după el.'],
+  ];
+  openSheet(() => `<div class="sheet-head"><div><h3>Proceduri</h3><p class="muted small">Cum faci lucrurile importante în aplicație</p></div><button class="icon-btn" data-act="close" aria-label="Închide">${ic('x')}</button></div>
+    <div class="sheet-body ph-legis">${steps.map(([i, t, d], n) => `<div class="ph-lg ph-pr" style="--i:${n}"><b>${ic(i)} ${esc(t)}</b><small>${esc(d)}</small></div>`).join('')}</div>`);
+};
 actions['ph-legis'] = () => {
   const seen = new Set(); const rows = [];
   for (const r of Object.values(RULESETS[0].rules)) { const id = `${r.source}|${r.article}`; if (!r.source || seen.has(id) || /fluturașul tău$/.test(r.source)) continue; seen.add(id); rows.push(r); }
