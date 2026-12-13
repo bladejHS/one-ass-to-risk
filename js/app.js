@@ -15,11 +15,12 @@ import { viewPatrol, askTeamCode, showAlarm, askPhone } from './views/patrol.js'
 import { viewSwap } from './views/swap.js';
 import { viewChat } from './views/chat.js';
 
-const TABS = [['home', 'home', 'Acasă'], ['cal', 'cal', 'Calendar'], ['patrula', 'shield', 'Patrula'], ['pontaj', 'clock', 'Pontaj'], ['salariu', 'wallet', 'Salariu'], ['profil', 'user', 'Profil']];
+// 2026-12-13 (the user's home picture): five tabs, the app's shield in the middle opens Patrula; Pontaj moved to Acasă
+const TABS = [['home', 'home', 'Acasă'], ['cal', 'cal', 'Planificare'], ['patrula', 'shield', 'Patrula'], ['salariu', 'wallet', 'Salariu'], ['profil', 'user', 'Profil']];
 const ROUTES = {
   home: { tab: 'home', render: viewHome, bare: true },
   cal: { tab: 'cal', render: viewCal, title: 'Calendar' },
-  pontaj: { tab: 'pontaj', render: viewPontaj, title: 'Pontaj' },
+  pontaj: { back: 'home', render: viewPontaj, title: 'Pontaj' },
   salariu: { tab: 'salariu', render: viewSalary, title: 'Salariu' },
   profil: { tab: 'profil', render: viewProfile, title: 'Profil' },
   tura: { back: 'cal', render: p => viewShift(p || todayKey()), title: 'Detalii tură' },
@@ -49,7 +50,7 @@ function shell() {
   document.body.insertAdjacentHTML('afterbegin', `<div class="bg-fx" aria-hidden="true"></div>
     <header class="top" id="top"></header>
     <main id="view" tabindex="-1"></main>
-    <nav class="tabs" id="tabs" aria-label="Navigare principală"><i class="tab-ind"></i>${TABS.map(([r, i, l]) => `<button class="tab" data-go="${r}" data-tab="${r}">${ic(i)}<span>${l}</span></button>`).join('')}</nav>
+    <nav class="tabs" id="tabs" aria-label="Navigare principală"><i class="tab-ind"></i>${TABS.map(([r, i, l]) => r === 'patrula' ? `<button class="tab tab-c" data-go="${r}" data-tab="${r}" aria-label="${l}"><span class="tc-ring">${mark('m-tab')}</span></button>` : `<button class="tab" data-go="${r}" data-tab="${r}">${ic(i)}<span>${l}</span></button>`).join('')}</nav>
     <div id="sheet-root"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="banner" class="banner" role="status"></div>`);
 }
 function topbar(route) {
@@ -125,11 +126,11 @@ actions['theme-toggle'] = el => setTheme(document.documentElement.dataset.theme 
 /* ── slide-in banner for the most important unread notification ── */
 function banner() {
   refreshNotifs();
-  const n = S.notifs.find(x => !x.read && (x.kind === 'shift' || x.kind === 'force'));
+  const n = S.notifs.find(x => !x.read && ['shift', 'force', 'soon', 'plan', 'swapok', 'swapno'].includes(x.kind));
   if (!n || sessionStorage.getItem('ws:bn-' + n.id)) return;
   sessionStorage.setItem('ws:bn-' + n.id, '1');
   const b = $('#banner');
-  b.innerHTML = `<span class="bn-ic ${n.kind}">${ic(n.kind === 'force' ? 'alert' : 'bell')}</span><span class="bn-m"><b>${esc(n.title)}</b><span>${esc(n.body)}</span></span>`;
+  b.innerHTML = `<span class="bn-ic ${n.kind}">${ic({ force: 'alert', soon: 'clock', plan: 'cal', swapok: 'check', swapno: 'x' }[n.kind] || 'bell')}</span><span class="bn-m"><b>${esc(n.title)}</b><span>${esc(n.body)}</span></span>`;
   b.onclick = () => { n.read = true; save(); b.classList.remove('show'); if (n.go) nav.go(n.go); };
   setTimeout(() => b.classList.add('show'), 700); setTimeout(() => b.classList.remove('show'), 7000);
   if (S.settings.notif && 'Notification' in window && Notification.permission === 'granted') { try { new Notification(n.title, { body: n.body, icon: 'icons/icon-192.png', tag: n.id }); } catch { /* */ } }

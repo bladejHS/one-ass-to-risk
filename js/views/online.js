@@ -141,6 +141,7 @@ export function bootCloud() {
     if (ev.type === 'roster' && (ui.route === 'cal' || ui.route === 'home')) nav.refresh(0, true);
     if (['incoming', 'answered', 'applied', 'team', 'roster'].includes(ev.type)) import('./swap.js').then(m => m.invalidateSwap());
     if (ev.type === 'incoming' && ev.row?.status === 'pending') { S.swapIn = (S.swapIn || 0) + 1; toast('Ai o cerere nouă de schimb de tură. Atinge Schimb de tură.', 'ok'); try { navigator.vibrate?.([120, 60, 120]); } catch { /* */ } }
+    if (ev.type === 'answered' && (ev.row?.status === 'accepted' || ev.row?.status === 'declined')) import('./hub.js').then(h => { const ok = ev.row.status === 'accepted'; h.addNotif(`swr-${ev.row.id}-${ev.row.status}`, ok ? 'swapok' : 'swapno', ok ? 'Schimb aprobat' : 'Schimb respins', `${ok ? 'Colegul a acceptat' : 'Colegul a refuzat'} schimbul din ${ev.row.day}.`, ok ? 'cal' : 'schimb'); if (ok) h.confirmPop('Schimb aprobat'); });
     if (ev.type === 'answered') toast(ev.row.status === 'accepted' ? 'Colegul a acceptat schimbul. Calendarul e actualizat.' : ev.row.status === 'declined' ? 'Colegul a refuzat schimbul' : 'Cerere actualizată');
     if (ev.type === 'applied' && ui.route === 'cal') nav.refresh(0, true);
     cache = null; if (ui.route === 'colegi') nav.refresh(0, true);

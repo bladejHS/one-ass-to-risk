@@ -346,7 +346,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if
 /* ═════════════ NOTIFICĂRI ═════════════ */
 export function viewNotifs() {
   refreshNotifs();
-  const icons = { shift: 'cal', force: 'alert', rec: 'recover', swap: 'swap' };
+  const icons = { shift: 'cal', force: 'alert', rec: 'recover', swap: 'swap', soon: 'clock', plan: 'cal', swapok: 'check', swapno: 'x' };
   const html = S.notifs.length ? `<div class="list">${S.notifs.map((n, i) => `<button class="notif ${n.read ? '' : 'unread'}" data-act="notif-open" data-id="${n.id}" style="--i:${i}"><span class="n-ic ${n.kind}">${ic(icons[n.kind] || 'bell')}</span><span class="n-m"><b>${esc(n.title)}</b><span>${esc(n.body)}</span><small>${new Date(n.c).toLocaleString('ro-RO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></span>${n.read ? '' : '<i class="n-dot"></i>'}</button>`).join('')}</div>`
     : empty('bell', 'Nicio notificare', 'Îți spun aici despre tura următoare, forțări, ore de recuperat și schimburi.');
   return `${pageHead('Notificări', '', S.notifs.some(n => !n.read) ? '<button class="link" data-act="notif-all">Marchează citite</button>' : '')}${html}`;

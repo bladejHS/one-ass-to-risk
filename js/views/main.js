@@ -1,5 +1,6 @@
 import { merged } from '../validate.js';
 import { storyRow } from './stories.js';
+import { homeHub, liveCard, dutyHTML, openDay, planStats, kindOf, KINDS, legendHTML } from './hub.js';
 import { isLeave, isFreeDay } from '../kinds.js';
 import { canonical, samePeople, samePeopleLoose } from '../people.js';
 // Acasă, Calendar, Detalii / Adăugare tură, Pontaj, Salariu, Rapoarte.
@@ -65,9 +66,11 @@ export function viewHome() {
     return `<button class="day-pill ${i === 0 ? 'is-today' : ''}" data-go="tura/${k}" style="--c:${t ? t.color : 'transparent'};--i:${i}"><span>${i === 0 ? 'Azi' : DOW_SHORT[d.getDay()]}</span><b>${d.getDate()}</b><em>${t ? esc(t.code) : '·'}</em>${isForced(k) ? '<i class="pf">F</i>' : ''}</button>`; }).join('');
   const n = unread();
   void hello; void role; void stats;
-  return `${homeTop(n)}
+  void n; void homeTop; void homeNow;
+  return `${homeHub(tk, storyRow(), carSVG())}
     <div class="home-body hx-body">
-      ${any ? homeNow(tk, st, p, y, m) : next}
+      ${any ? '' : next}
+      ${any ? `<button class="hx-swap hx-chat" data-go="chat">${ic('chat')} Chat echipă${S.chatUnread ? `<span class="hx-chat-n">${S.chatUnread > 99 ? '99+' : S.chatUnread}</span>` : ''}</button>` : ''}
       ${st.on ? `<button class="ot-btn" data-act="ot-quick" data-k="${st.key}">${ic('clock')}<span>Am stat peste program</span>${dayInfo(st.key).extra ? `<b>+${fmtH(dayInfo(st.key).extra)} h</b>` : ''}</button>` : ''}
       <section class="card"><div class="card-head"><h2>Meniu rapid</h2></div>
         <div class="quick">${quick.map(([r, i, l], idx) => `<button class="q-item" data-go="${r}" style="--i:${idx}"><span class="q-ic">${ic(i)}</span><span>${l}</span></button>`).join('')}</div></section>
@@ -186,19 +189,19 @@ function calMonth(y, m) {
   const cells = [];
   for (let i = 0; i < lead; i++) cells.push(`<span class="cx-c out"><b>${prevN - lead + i + 1}</b></span>`);
   for (let d = 1; d <= n; d++) {
-    const k = key(y, m, d); const t = typeById(S.shifts[k]); const c = catOf(k); const hn = holidayName(k);
-    cells.push(`<button class="cx-c ${k === tk ? 'today' : ''} ${k === sel ? 'sel' : ''} ${isSwapped(k) ? 'swapped' : ''} ${hn ? 'hol' : ''}" data-act="calday" data-k="${k}" style="--d:${c ? CAT[c][0] : 'transparent'};--i:${lead + d}" ${hn ? `title="${esc(hn)}"` : ''}>
-      <b>${d}</b>${t ? `<i class="cx-dot"></i><small>${esc(t.code)}</small>` : ''}${isForced(k) ? '<em class="cx-f">F</em>' : ''}</button>`);
+    const k = key(y, m, d); const t = typeById(S.shifts[k]); const c = kindOf(k); const hn = holidayName(k);
+    cells.push(`<button class="cx-c ${c ? `k-${c}` : ''} ${k === tk ? 'today' : ''} ${k === sel ? 'sel' : ''} ${isSwapped(k) ? 'swapped' : ''} ${hn ? 'hol' : ''}" data-act="calday" data-k="${k}" style="--d:${c ? KINDS[c].c : 'transparent'};--i:${lead + d}" ${hn ? `title="${esc(hn)}"` : ''}>
+      <b>${d}</b>${t ? `<i class="cx-dot"></i><small>${esc(t.code)}</small>` : ''}${isForced(k) ? '<em class="cx-f">F</em>' : ''}${isSwapped(k) ? '<em class="cx-sw">⇄</em>' : ''}</button>`);
   }
   for (let d = 1; cells.length % 7; d++) cells.push(`<span class="cx-c out"><b>${d}</b></span>`);
   const p = pontaj(y, m);
-  return `<section class="cx-card" id="cal">
+  return `${liveCard()}<section class="cx-card ${ui.calDir ? (ui.calDir > 0 ? 'slide-r' : 'slide-l') : ''}" id="cal">
       <div class="cx-head"><button class="cx-nav" data-act="calmonth" data-d="-1" aria-label="Luna anterioară">${ic('left')}</button><b>${cap(MONTHS[m])} ${y}</b><button class="cx-nav" data-act="calmonth" data-d="1" aria-label="Luna următoare">${ic('right')}</button></div>
       <div class="cx-dow">${DOW_MON.map(d => `<span>${d}</span>`).join('')}</div>
       <div class="cx-grid">${cells.join('')}</div>
     </section>
     ${!tk.startsWith(ym) ? `<button class="cal-today" data-act="caltoday">${ic('today')} Înapoi la azi</button>` : ''}
-    <div class="cx-legend">${Object.values(CAT).map(([c, l]) => `<span><i style="--d:${c}"></i>${l}</span>`).join('')}</div>
+    ${legendHTML()}
     <div id="cx-dayblk">${dayBlock(sel)}</div>
     <div class="cal-acts"><button class="cal-refresh" data-act="cal-refresh">${ic('loop')} Actualizează</button><button class="cal-refresh send" data-act="cal-send" data-m="${ym}">${ic('up')} Trimite echipei</button></div>
     ${calHero(y, m, p)}
@@ -241,7 +244,7 @@ function dayBlock(k) {
       <label class="switch-row cx-msg" title="Mesajele care apar când atingi o dată"><span><b>Mesaje</b></span><input type="checkbox" data-act="cx-msgs" ${msgOn ? 'checked' : ''}><i></i></label></div>${card}${matesHTML(k)}
     <button class="cx-add" data-act="add-shift">${ic('plus')} ${s ? 'Modifică sau adaugă tură' : 'Adaugă tură'}</button>
     <button class="cx-swaps" data-go="schimb"><span class="cx-sw-ic">${ic('users')}</span><div><b>Schimburi de ture</b><small>${inc ? `Ai ${inc} ${inc === 1 ? 'cerere' : 'cereri'} în așteptare` : 'Cere sau primește un schimb de tură'}</small></div>${ic('right')}</button>
-    ${crewHTML(k)}${dispatchHTML(k)}`;
+    ${dutyHTML(k)}${dispatchHTML(k)}`;
 }
 // the messages that pop up when a date is touched (the jokes and the colleagues' lines), on/off right here
 actions['cx-msgs'] = el => { S.settings.cameoFun = el.checked; S.settings.cameos = el.checked; save(); toast(el.checked ? 'Mesajele la atingerea datei sunt pornite' : 'Mesajele la atingerea datei sunt oprite'); };
@@ -355,7 +358,7 @@ function calWeek() {
 function calDay() {
   const k = ui.sel && ui.cal && ui.sel.startsWith(key(ui.cal.y, ui.cal.m, 1).slice(0, 7)) ? ui.sel : (ui.cal && !todayKey().startsWith(key(ui.cal.y, ui.cal.m, 1).slice(0, 7)) ? key(ui.cal.y, ui.cal.m, 1) : todayKey());
   return `<div class="month-nav"><button class="icon-btn" data-act="calweek" data-d="-1" aria-label="Ziua anterioară">${ic('left')}</button><div class="mn-title"><b>${esc(cap(longDate(k)))}</b><small>${relDay(k)}</small></div><button class="icon-btn" data-act="calweek" data-d="1" aria-label="Ziua următoare">${ic('right')}</button></div>
-    ${shiftCard(k)}${crewHTML(k)}${dispatchHTML(k)}<section class="card"><div class="card-head"><h2>Task-uri</h2></div>${tasksHTML(k)}</section>`;
+    ${shiftCard(k)}${dutyHTML(k)}${dispatchHTML(k)}<section class="card"><div class="card-head"><h2>Task-uri</h2></div>${tasksHTML(k)}</section>`;
 }
 
 actions['cal-send'] = el => import('./online.js').then(m => m.pickPlanningTarget(el.dataset.m));
@@ -370,12 +373,12 @@ actions['cal-refresh'] = el => {
 actions.caltoday = () => { ui.cal = curYM(); ui.sel = todayKey(); nav.refresh(0); };
 actions.calgo = el => nav.go(`tura/${el.dataset.k}`);
 actions.calview = el => { ui.calView = el.dataset.v; nav.refresh(0); };
-actions.calmonth = el => { const d = +el.dataset.d; ui.cal = shiftMonth(ui.cal.y, ui.cal.m, d); nav.refresh(d); };
+actions.calmonth = el => { const d = +el.dataset.d; ui.cal = shiftMonth(ui.cal.y, ui.cal.m, d); ui.calDir = d; nav.refresh(0, true); ui.calDir = 0; };
 actions.calweek = el => { const cur = ui.sel && ui.cal && ui.sel.startsWith(key(ui.cal.y, ui.cal.m, 1).slice(0, 7)) ? ui.sel : (ui.cal && !todayKey().startsWith(key(ui.cal.y, ui.cal.m, 1).slice(0, 7)) ? key(ui.cal.y, ui.cal.m, 1) : todayKey()); ui.sel = addDays(cur, +el.dataset.d); const d = parseKey(ui.sel); ui.cal = { y: d.getFullYear(), m: d.getMonth() }; nav.refresh(+el.dataset.d > 0 ? 1 : -1); };
 actions.calday = el => {
   const k = el.dataset.k;
   if (ui.paint != null) { setShift(k, ui.paint || null, 'Editare rapidă'); save(); haptic(); ui.sel = k; nav.refresh(0, true); return; }
-  if (ui.sel === k) { nav.go(`tura/${k}`); return; }
+  if (ui.sel === k) { openDay(k); return; }
   // the cameos: someone from the left comments a CM day or a forțare
   if (typeById(S.shifts[k])?.id === 'CM' || /^CM$/i.test(typeById(S.shifts[k])?.code || '')) showCameo('cm');
   else if (isForced(k)) showCameo('force');
@@ -559,6 +562,7 @@ export function viewReports() {
   const tiles = [['moon', sum('night'), 'Noapte'], ['cal', sum('weekend'), 'Weekend'], ['star', sum('holiday'), 'Sărbători'], ['zap', sum('extra'), 'Suplimentare'], ['recover', ps.reduce((a, x) => a + x.p.recovered, 0), 'Recuperate'], ['briefcase', sum('shifts'), 'Ture']];
   return `${pageHead('Rapoarte', label)}
     <div class="seg">${[['luna', 'Lună'], ['trim', 'Trimestru'], ['an', 'An']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="rtab" data-v="${k}">${l}</button>`).join('')}<i class="seg-ind" style="--n:3;--x:${['luna', 'trim', 'an'].indexOf(tab)}"></i></div>
+    ${planStats()}
     <section class="card"><div class="card-head"><h2>Ore lucrate</h2>${chg != null ? `<span class="trend ${chg >= 0 ? 'up' : 'down'}">${ic('trend')} ${chg >= 0 ? '+' : ''}${chg.toFixed(0)}%</span>` : ''}</div>
       <div class="big-num"><b data-count="${sum('worked')}" data-fmt="h">0</b><span>h</span></div>${bars(dayBars)}</section>
     <div class="stat-grid three">${tiles.map(([i, v, l]) => `<div class="stat"><span class="stat-ic">${ic(i)}</span><b>${i === 'briefcase' ? v : fmtH(v) + ' h'}</b><span>${l}</span></div>`).join('')}</div>

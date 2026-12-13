@@ -93,7 +93,7 @@ export async function team() {
   const c = await client(); const prof = await myProfile(); if (!prof?.team_id) return { prof, members: [] };
   const [{ data: ps }, { data: rs }] = await Promise.all([c.from('profiles').select('*').eq('team_id', prof.team_id), c.from('rosters').select('*').eq('team_id', prof.team_id)]);
   const roster = Object.fromEntries((rs || []).map(r => [r.user_id, r.shifts || {}]));
-  const faces = {}; for (const p of ps || []) if (p.avatar_url) { if (p.roster_name) faces[p.roster_name] = p.avatar_url; if (p.display_name) faces[p.display_name] = p.avatar_url; } S.teamFaces = faces; save();
+  const faces = {}; for (const p of ps || []) if (p.avatar_url) { if (p.roster_name) faces[p.roster_name] = p.avatar_url; if (p.display_name) faces[p.display_name] = p.avatar_url; } S.teamFaces = faces; S.teamGrades = Object.fromEntries((ps || []).filter(p => p.grade).flatMap(p => [[p.roster_name || p.display_name, p.grade], [p.display_name, p.grade]])); save();
   return { prof, members: (ps || []).map(p => ({ ...p, shifts: roster[p.id] || {}, me: p.id === me.id })).sort((a, b) => (b.me - a.me) || a.display_name.localeCompare(b.display_name, 'ro')) };
 }
 
@@ -185,14 +185,16 @@ export async function pullTeamRoster() {
   const { data } = await c.from('team_rosters').select('data, updated_at').eq('team_id', prof.team_id).maybeSingle();
   if (!data?.data?.people) return false;
   if (S.cloudRosterAt === data.updated_at && prof.roster_name === S.cloudName) return false;
-  const { people, types } = data.data; let myName = prof.roster_name;
+  const { people, types } = data.data; let myName = prof.roster_name; const before = { ...S.shifts }; const hadPlan = !!S.cloudRosterAt || Object.keys(before).length > 0;
   // not chosen yet: find me in the planning by the name I typed (or my profile name), if it's clear who I am
   if (!myName) { const m = bestName(Object.keys(people)); if (m) { myName = m; await c.from('profiles').update({ roster_name: m }).eq('id', me.id); } }
   if (myName && people[myName]) for (const [k, code] of Object.entries(people[myName])) { const id = localType(code, types); if (id) S.shifts[k] = id; else delete S.shifts[k]; }
   S.roster = {};
   for (const [nm, row] of Object.entries(people)) { if (nm === myName) continue; S.roster[nm] = {}; for (const [k, code] of Object.entries(row)) { const id = localType(code, types); if (id) S.roster[nm][k] = id; } }
   S.swapMarks = data.data.swaps || {};
-  S.cloudRosterAt = data.updated_at; S.cloudName = myName; save(); emit({ type: 'roster' }); return true;
+  S.cloudRosterAt = data.updated_at; S.cloudName = myName; save();
+  if (hadPlan) import('./views/hub.js').then(h => h.noteScheduleChange(before, data.updated_at)).catch(() => {});
+  emit({ type: 'roster' }); return true;
 }
 
 // ── sleep mode, alarm, responses ──

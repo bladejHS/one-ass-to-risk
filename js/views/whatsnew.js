@@ -5,14 +5,14 @@ import { S, save } from '../store.js';
 import { esc } from '../core.js';
 import { ic } from '../icons.js';
 
-export const RELEASE = '2026-12-07';
+export const RELEASE = '2026-12-13';
 const ITEMS = [
-  ['chat', 'Chat cu toată echipa', 'Butonul verde „Chat echipă” de pe Acasă și din Patrula. Mesajele apar pe loc și vin ca notificare pe telefon.'],
-  ['alert', 'Alarmele apar în chat', 'Când un coleg cere sprijin, în chat apare un card roșu cu harta de unde a cerut, Waze, Google Maps și cine e pe drum.'],
-  ['camera', 'Story-uri', 'Sus pe Acasă, ca pe Instagram: poză sau text pentru echipă, 24 de ore. Nu se pot salva, iar pe ele apare numele celui care le privește.'],
-  ['up', 'Trimiți planificarea cui vrei', 'Alegi un coleg din echipă sau pe toți colegii. Doar cine e ales primește mesajul.'],
-  ['sheet', 'Dispecerul în calendar', 'În fiecare zi vezi cine e dispecer și la ce oră. Planificarea dispecerilor o încarcă cel care a creat echipa.'],
-  ['user', 'Poza colegului, mare', 'Atingi poza unui coleg și se deschide mare.'],
+  ['home', 'Acasă nou', 'Planificarea săptămânii, următoarea tură, statusul tău, salariul și butonul de alarmă, totul pe primul ecran.'],
+  ['clock', 'Tura ta, live', 'Sus în Planificare vezi cât mai ai din tură sau până începe, la secundă.'],
+  ['users', 'Colegi în serviciu', 'Pentru fiecare zi: cine e în serviciu, cine urmează și cine a terminat, cu filtre. Atingi un coleg și îi vezi săptămâna.'],
+  ['cal', 'Detaliile zilei', 'Atingi de două ori o zi și se deschide un panou: tura, colegii, câți sunt planificați, schimburi și observații.'],
+  ['bell', 'Notificări noi', 'Tură nouă, program modificat, tură care începe în curând, schimb aprobat sau respins.'],
+  ['chart', 'Evoluția programului', 'În Rapoarte: ultimele 6 luni, cu ture, ore, nopți, zile libere și ore suplimentare.'],
 ];
 
 /** For a fresh install: the notes are about things this person never had, so they are marked as seen. */

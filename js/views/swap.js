@@ -55,7 +55,7 @@ export function viewSwap() {
       <div class="sx-strip">${strip}</div>
       <div class="sx-mine" style="--c:${mine ? mine.color : '#64748B'}"><span>Tu, ${esc(longDate(day))}</span>${chipT(mine ? { ...mine, start: sp?.start || mine.start, end: sp?.end || mine.end } : null)}</div></section>
     <section class="card"><div class="card-head"><h2><span class="sx-n">2</span> Cu cine schimbi</h2></div>
-      ${!cloud.configured() ? '<p class="muted">Partea online nu e pornită.</p>' : !data ? `<div class="ol-wait">${ic('loop')} Se încarcă…</div>` : !online ? `<p class="muted">Ca să trimiți cereri, intră în echipă cu codul.</p><button class="btn primary wide" data-act="team-code">${ic('users')} Am codul echipei</button>` : rows.length ? rows.map(r => r.html).join('') : '<p class="muted">Încă nu e niciun coleg în echipă. Trimite-le codul din Colegi online.</p>'}
+      ${!cloud.configured() ? '<p class="muted">Partea online nu e pornită.</p>' : !data ? `<div class="ph-skel" aria-label="Se încarcă">${'<div><i></i><span><b></b><b></b></span></div>'.repeat(3)}</div>` : !online ? `<p class="muted">Ca să trimiți cereri, intră în echipă cu codul.</p><button class="btn primary wide" data-act="team-code">${ic('users')} Am codul echipei</button>` : rows.length ? rows.map(r => r.html).join('') : '<p class="muted">Încă nu e niciun coleg în echipă. Trimite-le codul din Colegi online.</p>'}
       ${online ? '<p class="muted small">Verde: fără forțare pentru niciunul. Roșu: cineva ar avea sub 12 h pauză.</p>' : ''}</section>
     ${out.length ? `<section class="card"><div class="card-head"><h2>Cererile tale</h2></div>${out.map(r => reqCard(r, 'out')).join('')}</section>` : ''}`;
 }
@@ -79,7 +79,7 @@ actions['sx-send'] = el => {
   const nm = m.roster_name; const theirsId = nm && S.roster?.[nm]?.[day];
   const give = asShift(typeById(S.shifts[day])); const take = theirsId ? asShift(typeById(theirsId)) : (m.shifts?.[day] || null);
   busy(el, () => cloud.sendRequest({ to: m.id, day, give, take, note: $('#sx-note')?.value.trim() || '' }))
-    .then(() => { closeSheet(); haptic(30); toast(`Cerere trimisă. ${m.display_name.split(' ')[0]} primește notificare.`, 'ok'); data = null; nav.refresh(0, true); })
+    .then(() => { closeSheet(); haptic(30); import('./hub.js').then(h => h.confirmPop('Cerere trimisă')); toast(`Cerere trimisă. ${m.display_name.split(' ')[0]} primește notificare.`, 'ok'); data = null; nav.refresh(0, true); })
     .catch(e => toast(e.message || String(e), 'err'));
 };
 /** Live: new requests / answers reload this screen. */

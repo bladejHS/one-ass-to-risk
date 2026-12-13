@@ -106,6 +106,7 @@ export function refreshNotifs() {
   const add = (id, kind, title, body, go = '') => { if (!have.has(id)) { S.notifs.unshift({ id, kind, title, body, go, read: false, c: Date.now() }); have.add(id); } };
   const st = status(now);
   const n = st.on ? null : st.next;
+  if (n && n.s - now <= 60 * 6e4) add(`soon-${n.key}-${n.t.id}`, 'soon', 'Tura începe în curând', `${n.t.name} începe la ${shiftOf(n.key).start}, peste ${dur(n.s - now)}.`, `tura/${n.key}`);
   if (n && n.s - now < 24 * 36e5) add(`next-${n.key}-${n.t.id}`, 'shift', `${n.key === tk ? 'Azi' : 'Mâine'}: ${n.t.name}`, `Începe la ${shiftOf(n.key).start}. ${dur(n.s - now)} până atunci.`, `tura/${n.key}`);
   for (let i = 0; i < 7; i++) { const k = addDays(tk, i); if (isForced(k)) add(`force-${k}`, 'force', `Forțare ${dShort(k)}`, `Doar ${fmtH(restBefore(k))} h pauză între ture.`, `tura/${k}`); }
   const rb = recoveryBalance(tk);
