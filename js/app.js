@@ -148,7 +148,7 @@ function splash() {
     const done = () => { if (el.classList.contains('out')) return; cv._stop?.(); el.classList.add('out'); res(); setTimeout(() => el.remove(), 700); };
     el.addEventListener('click', done);
     // 2026-12-02: the openings take turns, a different one at every launch
-    const LIST = ['chase', 'fridge', 'radiation', 'call', 'dispatch', 'pension', 'spin', 'doctor', 'bribe', 'swat', 'watch'];
+    const LIST = ['chase', 'fridge', 'radiation', 'call', 'dispatch', 'pension', 'spin', 'doctor', 'swat'];
     let n = 0; try { n = (+localStorage.getItem('ws:scene') || 0) % LIST.length; localStorage.setItem('ws:scene', String(n + 1)); } catch { /* */ }
     // the logo never covers the scene: it comes on black once the scene is over
     const name = LIST[n]; const onTitle = () => {};

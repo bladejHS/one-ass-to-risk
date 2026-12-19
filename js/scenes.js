@@ -1,13 +1,13 @@
 // WorkShift openings, part 2 (2026-12-02): short night-call scenes that take turns with the chase, one per launch.
 // Fictional characters only (no real names): the user asked for scenes from calls; real people's names were left out.
 // Each scene: playScene(canvas, draw, { onTitle }) → Promise, same title moment and skip as the chase.
-import { TAU, ease, easeIO, lights, bubble, officer, car, swat, beam, amadeus, shop, stamp } from './chase.js';
+import { TAU, ease, easeIO, lights, bubble, officer, car, swat, amadeus, shop, stamp } from './chase.js';
 import { S } from './store.js';
 
 // the logo comes only after the scene, on black (2026-12-02: it must not cover the action)
 const TITLE = 1e9, END = 10400;
 /** The punchline stamp of each scene. */
-const STAMPS = { fridge: 'PROCES-VERBAL: SUSPECTUL A FUGIT PRIN CONGELATOR', radiation: 'CAZ REZOLVAT: S-A SCHIMBAT PAROLA LA WI-FI', call: 'INTERVENȚIE FINALIZATĂ: 3 PORȚII DE CIORBĂ', dispatch: 'MISIUNE ÎNDEPLINITĂ: 300 G PARIZER, PÂINEA S-A TERMINAT', pension: 'PENSIONARE AMÂNATĂ: AL 7-LEA AN LA RÂND', spin: 'RAPORT: DIRECȚIA MERGE. ECHIPAJUL NU PREA', doctor: 'DIAGNOSTIC: FASOLE CU CIOLAN', bribe: 'BON FISCAL: ÎN CURS DE EMITERE (2031)', swat: 'AMENDĂ ACHITATĂ: 1 LEU, ÎN 12 RATE', watch: 'CEAS CONFISCAT: ARATĂ ORA EXACTĂ DE DOUĂ ORI PE ZI' };
+const STAMPS = { fridge: 'PROCES-VERBAL: SUSPECTUL A FUGIT PRIN CONGELATOR', radiation: 'CAZ REZOLVAT: S-A SCHIMBAT PAROLA LA WI-FI', call: 'INTERVENȚIE FINALIZATĂ: 3 PORȚII DE CIORBĂ', dispatch: 'MISIUNE ÎNDEPLINITĂ: 300 G PARIZER, PÂINEA S-A TERMINAT', pension: 'PENSIONARE AMÂNATĂ: AL 7-LEA AN LA RÂND', spin: 'RAPORT: DIRECȚIA MERGE. ECHIPAJUL NU PREA', doctor: 'DIAGNOSTIC: FASOLE CU CIOLAN', swat: 'AMENDĂ ACHITATĂ: 1 LEU, ÎN 12 RATE' };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const fade = (t, a, b, f = 160) => (t < a || t > b ? 0 : Math.min(1, (t - a) / f, (b - t) / f));
 
@@ -415,24 +415,6 @@ function sceneDoctor(ctx, t, W, H, sz) {
   bubble(ctx, 'Atunci cu ciolan. Pentru proteine.', W * .7, y - h * 1.3, W * .75, y - h * 1.1, fade(t, 6900, 8800), sz);
 }
 
-/* ───────── scene: the roadside stop with a card reader ───────── */
-function sceneBribe(ctx, t, W, H, sz) {
-  const g = street(ctx, W, H); const L = Math.min(W * .5, 340, H * .5), cy = g + (H - g) * .3;
-  const pol = W - L * .55; car(ctx, pol, cy, L, { police: true, lb: lights(t), wheel: 0 }); sirenGlow(ctx, pol + L * .47, cy - L * .415, L, t);
-  const cx = W * .02; beam(ctx, cx + L, cy, L, .8); car(ctx, cx, cy, L, { wheel: 0, brake: true });
-  const h = L * .62, ox = cx + L * .62;
-  officer(ctx, ox, cy + 4, h, 0, ox, cy, false);
-  // the card reader, beeping
-  ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.roundRect(ox - h * .2, cy - h * .66, h * .14, h * .2, 4); ctx.fill();
-  ctx.fillStyle = (t % 600) < 300 ? '#3ee07a' : '#164a2a'; ctx.fillRect(ox - h * .185, cy - h * .64, h * .11, h * .06);
-  bubble(ctx, '200 la băiatu’ sau amendă 2000?', ox, cy - h * 1.25, ox, cy - h * 1.02, fade(t, 500, 2600), sz);
-  bubble(ctx, 'Merge și contactless?', W * .3, cy - h * 1.25, cx + L * .45, cy - L * .3, fade(t, 2800, 4300), sz);
-  if (t > 4400 && t < 5600) { ctx.fillStyle = '#ff3b3b'; ctx.font = `900 ${sz}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('✕ RESPINS', ox - h * .13, cy - h * .74); }
-  bubble(ctx, '„Tranzacție respinsă: fonduri insuficiente.”', ox, cy - h * 1.25, ox - h * .13, cy - h * .7, fade(t, 4400, 5600), sz);
-  bubble(ctx, 'Nicio problemă. Avem și rate fără dobândă. 24 de luni.', ox, cy - h * 1.25, ox, cy - h * 1.02, fade(t, 5700, 7000), sz);
-  bubble(ctx, 'Și primesc puncte de fidelitate?', W * .3, cy - h * 1.25, cx + L * .45, cy - L * .3, fade(t, 7100, 8800), sz);
-}
-
 /* ───────── scene: the masked agent fines Amadeus at the shop ───────── */
 function sceneSwat(ctx, t, W, H, sz) {
   const g = street(ctx, W, H);
@@ -452,30 +434,7 @@ function sceneSwat(ctx, t, W, H, sz) {
   bubble(ctx, 'Tatiii... ai și chitanță?', mx + h * .3, g - h * 1.25, mx + h * .05, g - h * 1.0, fade(t, 7600, 8800), sz);
 }
 
-/* ───────── scene: "I've got a deal" (watches inside the coat) ───────── */
-function sceneWatch(ctx, t, W, H, sz) {
-  const g = street(ctx, W, H); const h = Math.min(H * .26, W * .56), y = g + 4;
-  const L = Math.min(W * .5, 340, H * .5); car(ctx, W * .55, g + (H - g) * .3, L, { police: true, lb: lights(t), wheel: 0 }); sirenGlow(ctx, W * .55 + L * .47, g + (H - g) * .3 - L * .415, L, t);
-  const ox = W * .34, open = ease((t - 900) / 500);
-  officer(ctx, ox, y, h, 0, ox, y, false);
-  if (open > 0) { // the coat flap with the watches
-    ctx.save(); ctx.fillStyle = '#0d1424'; ctx.beginPath(); ctx.moveTo(ox + h * .06, y - h * .8); ctx.lineTo(ox + h * (.06 + .3 * open), y - h * .78); ctx.lineTo(ox + h * (.06 + .32 * open), y - h * .3); ctx.lineTo(ox + h * .1, y - h * .3); ctx.closePath(); ctx.fill();
-    for (let i = 0; i < 6; i++) { const wx = ox + h * (.12 + .11 * (i % 2)) * open + h * .02, wy = y - h * (.72 - .14 * Math.floor(i / 2));
-      ctx.fillStyle = '#E8B94F'; ctx.beginPath(); ctx.arc(wx + h * .04, wy, h * .03, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(wx + h * .04, wy, h * .018, 0, TAU); ctx.fill();
-      if ((t / 150 + i) % 6 < 1) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(wx + h * .06, wy - h * .02, 2.5, 0, TAU); ctx.fill(); } }
-    ctx.restore();
-  }
-  // the customer
-  const cx = W * .1; ctx.fillStyle = '#2b3240'; ctx.beginPath(); ctx.roundRect(cx - h * .12, y - h * .78, h * .24, h * .46, h * .06); ctx.fill(); head(ctx, cx, y - h * .87, h * .075);
-  ctx.strokeStyle = '#1c2230'; ctx.lineWidth = h * .08; ctx.beginPath(); ctx.moveTo(cx - h * .05, y - h * .34); ctx.lineTo(cx - h * .05, y); ctx.moveTo(cx + h * .05, y - h * .34); ctx.lineTo(cx + h * .05, y); ctx.stroke();
-  bubble(ctx, 'Am o combinație: vrei un ceas de 1000 de lei? Ți-l dau cu 200.', ox, y - h * 1.22, ox, y - h * 1.02, fade(t, 800, 3200), sz);
-  bubble(ctx, 'E original?', cx + h * .3, y - h * 1.22, cx, y - h * 1.02, fade(t, 3400, 4600), sz);
-  bubble(ctx, 'Original. Merge și când stă.', ox, y - h * 1.22, ox, y - h * 1.02, fade(t, 4800, 6000), sz);
-  bubble(ctx, 'Și de ce scrie pe el „ROLAX”?', cx + h * .3, y - h * 1.22, cx, y - h * 1.02, fade(t, 6100, 7300), sz);
-  bubble(ctx, 'E ediție limitată. Pentru Moldova.', ox, y - h * 1.22, ox, y - h * 1.02, fade(t, 7400, 8800), sz);
-}
-
-export const SCENES = { fridge: sceneFridge, radiation: sceneRadiation, call: sceneCall, dispatch: sceneDispatch, pension: scenePension, spin: sceneSpin, doctor: sceneDoctor, bribe: sceneBribe, swat: sceneSwat, watch: sceneWatch };
+export const SCENES = { fridge: sceneFridge, radiation: sceneRadiation, call: sceneCall, dispatch: sceneDispatch, pension: scenePension, spin: sceneSpin, doctor: sceneDoctor, swat: sceneSwat };
 void SZ;
 
 export function playScene(canvas, name, { onTitle } = {}) {
